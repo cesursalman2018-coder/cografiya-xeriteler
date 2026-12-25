@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dünya Gölləri — İnteraktiv Xəritə və Yarış</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #aadaff;
+    }
+
+    /* Üst panel */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 6px 8px;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+      max-width: 96vw;
+    }
+    .btn {
+      border: none;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.primary { background: #2563eb; color: #fff; }
+    .btn.active { background: #0f172a; color: #fff; }
+    .btn.quiz-active { background: #dc2626; color: #fff; }
+    .btn.sm { font-size: 12px; padding: 6px 10px; }
+
+    /* Seçimlər paneli */
+    .panel {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      width: 365px;
+      max-width: 94vw;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      display: none;
+      max-height: 76vh;
+      overflow-y: auto;
+    }
+    .panel.open { display: block; }
+    .panel-section { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .panel-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.selected {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Yarış paneli */
+    .quiz-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      padding: 12px 15px;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 360px;
+      max-width: 94vw;
+      text-align: center;
+    }
+    .quiz-bar.open { display: flex; }
+    .quiz-top-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .quiz-top-meta b { color: #f8fafc; }
+    .quiz-question { font-size: 16px; font-weight: 700; line-height: 1.35; }
+    .quiz-question span { color: #38bdf8; }
+    .quiz-hint-text { font-size: 12px; color: #fde047; min-height: 16px; line-height: 1.35; }
+    .quiz-feedback { font-size: 13px; font-weight: 600; min-height: 18px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .quiz-actions { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+    .qbtn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .qbtn:active { transform: scale(0.96); }
+    .qbtn.restart { background: #2563eb; border-color: #2563eb; }
+
+    /* Marker və etiketlər */
+    .lake-marker {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48);
+      transition: transform 0.15s ease;
+    }
+    .lake-marker:hover { transform: scale(1.28); }
+    .lake-label {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      white-space: nowrap;
+    }
+    .leaflet-tooltip-top:before,
+    .leaflet-tooltip-bottom:before,
+    .leaflet-tooltip-left:before,
+    .leaflet-tooltip-right:before { display: none; }
+
+    /* Göl məlumat kartı */
+    .leaflet-popup-content { margin: 10px 12px !important; }
+    .popup-card { min-width: 225px; max-width: 280px; font-family: inherit; }
+    .popup-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .popup-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .b-fresh { background: #dbeafe; color: #1e40af; }
+    .b-salt { background: #fef3c7; color: #92400e; }
+    .b-flow { background: #dcfce7; color: #166534; }
+    .b-closed { background: #fee2e2; color: #991b1b; }
+
+    .info-box {
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 6px 8px;
+      border-radius: 8px;
+      margin-bottom: 5px;
+      background: #f8fafc;
+      border-left: 3px solid #2563eb;
+      color: #1e293b;
+    }
+    .info-box:last-child { margin-bottom: 0; }
+    .info-box.origin { background: #f0fdf4; border-left-color: #16a34a; }
+    .info-box.countries { background: #fffbeb; border-left-color: #d97706; }
+    .info-lbl {
+      font-weight: 800;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      display: block;
+      margin-bottom: 1px;
+      color: #334155;
+    }
+
+    .count-badge {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 520px) {
+      .btn { font-size: 12px; padding: 7px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+  <div id="countBadge" class="count-badge">58 göl</div>
+
+  <!-- Üst düymələr -->
+  <div class="top-bar">
+    <button id="toggleNamesBtn" class="btn primary">Adları gizlət</button>
+    <button id="quizBtn" class="btn">Yarış (Özünü yoxla)</button>
+    <button id="menuBtn" class="btn">Seçimlər</button>
+  </div>
+
+  <!-- Seçimlər menyusu -->
+  <div id="optionsPanel" class="panel">
+    <div class="panel-section">
+      <div class="panel-title">Xəritə görünüşü</div>
+      <div class="chip-group" id="layerChips">
+        <button class="chip selected" data-layer="physical">Fiziki (Relyef)</button>
+        <button class="chip" data-layer="satellite">Peyk</button>
+        <button class="chip" data-layer="clean">Sadə (Adsız)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Rəngləndirmə</div>
+      <div class="chip-group" id="colorModeChips">
+        <button class="chip selected" data-cmode="salinity">Suyuna görə (Şirin / Şor)</button>
+        <button class="chip" data-cmode="continent">Materikə görə</button>
+        <button class="chip" data-cmode="same">Hamısı eyni (Çətin)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Duzluluq və axarlılıq</div>
+      <div class="chip-group" id="waterChips">
+        <button class="chip selected" data-water="all">Hamısı</button>
+        <button class="chip" data-water="Şirin"><span class="dot" style="background:#2563eb"></span>Şirin</button>
+        <button class="chip" data-water="Şor"><span class="dot" style="background:#d97706"></span>Şor</button>
+        <button class="chip" data-water="Axarlı">Axarlı</button>
+        <button class="chip" data-water="Axarsız">Axarsız</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Mənşəyinə görə filtr</div>
+      <div class="chip-group" id="originChips">
+        <button class="chip selected" data-origin="all">Hamısı</button>
+        <button class="chip" data-origin="Tektonik">Tektonik</button>
+        <button class="chip" data-origin="Buzlaq">Buzlaq</button>
+        <button class="chip" data-origin="Relikt">Relikt (Qalıq)</button>
+        <button class="chip" data-origin="Vulkanik">Vulkanik</button>
+        <button class="chip" data-origin="Uçqun-bənd">Uçqun-bənd</button>
+        <button class="chip" data-origin="Laqun">Laqun</button>
+        <button class="chip" data-origin="Meteorit">Meteorit</button>
+        <button class="chip" data-origin="Karst">Karst</button>
+        <button class="chip" data-origin="Eol">Eol</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Materikə görə filtr</div>
+      <div class="chip-group" id="contChips">
+        <button class="chip selected" data-cont="all">Hamısı</button>
+        <button class="chip" data-cont="Avrasiya">Avrasiya</button>
+        <button class="chip" data-cont="Afrika">Afrika</button>
+        <button class="chip" data-cont="Şimali Amerika">Şimali Amerika</button>
+        <button class="chip" data-cont="Cənubi Amerika">Cənubi Amerika</button>
+        <button class="chip" data-cont="Avstraliya">Avstraliya</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Yarışda sual sayı</div>
+      <div class="chip-group" id="quizCountChips">
+        <button class="chip selected" data-qcount="10">10 sual</button>
+        <button class="chip" data-qcount="20">20 sual</button>
+        <button class="chip" data-qcount="all">Seçilənlərin hamısı</button>
+      </div>
+    </div>
+
+    <div class="panel-section" style="display:flex; gap:6px;">
+      <button id="resetFiltersBtn" class="btn sm" style="flex:1;">Filtrləri sıfırla</button>
+      <button id="resetViewBtn" class="btn sm" style="flex:1;">Dünyaya qayıt</button>
+    </div>
+  </div>
+
+  <!-- Yarış paneli -->
+  <div id="quizBar" class="quiz-bar">
+    <div class="quiz-top-meta">
+      <div>Xal: <b id="qScore">0</b> | Seriya: <b id="qStreak">0</b></div>
+      <div>Vaxt: <b id="qTimer">00:00</b></div>
+    </div>
+    <div class="quiz-question">Xəritədə tap: <span id="quizTarget"></span></div>
+    <div class="quiz-hint-text" id="quizHint"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div class="quiz-top-meta" style="justify-content:center; gap:14px;">
+      <div>Düz: <b id="qRight" style="color:#4ade80;">0</b></div>
+      <div>Səhv: <b id="qWrong" style="color:#f87171;">0</b></div>
+      <div>Qalan: <b id="qLeft">0</b></div>
+    </div>
+    <div class="quiz-actions">
+      <button class="qbtn" id="hintBtn">İpucu</button>
+      <button class="qbtn" id="skipBtn">Göstər və keç</button>
+      <button class="qbtn restart" id="restartQuizBtn" style="display:none;">Yenidən başla</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Mənbələrdəki 58 gölün məlumat bazası
+    const LAKES = [
+      // === AVRASİYA ===
+      { name: "Xəzər dənizi", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Relikt", originText: "Relikt, tektonik", countries: "Azərbaycan, Rusiya, Qazaxıstan, Türkmənistan, İran", note: "Dünyanın ən böyük duzlu, axarsız, qalıq gölüdür (380 min km²; dərinliyi 1025 m).", lat: 41.8, lng: 50.6 },
+      { name: "Aral dənizi", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Relikt", originText: "Relikt, tektonik", countries: "Qazaxıstan, Özbəkistan", note: "Tetis okeanının qalığı olan şor, axarsız göl; Amudərya və Sırdərya tökülür.", lat: 45.0, lng: 59.8 },
+      { name: "Balxaş gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Qazaxıstan", note: "İli çayı tökülür; qərb hissəsi şirin, şərq hissəsi şor suludur.", lat: 46.0, lng: 74.5 },
+      { name: "Van gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Türkiyə", note: "Ermənistan yaylasında yerləşən şor, axarsız göl.", lat: 38.6, lng: 42.9 },
+      { name: "Kukunor gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Çin", note: "Tibet yaylasının şimal-şərqində yerləşən şor göl.", lat: 36.9, lng: 100.2 },
+      { name: "Urmiya gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "İran", note: "İran yaylasında şor, axarsız göl.", lat: 37.6, lng: 45.4 },
+      { name: "Tuz gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Türkiyə", note: "Kiçik Asiya (Anadolu) yarımadasında yüksək duzluluqlu şor göl.", lat: 38.7, lng: 33.4 },
+      { name: "Ölü dəniz", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "İsrail, İordaniya, Fələstin", note: "Okean səviyyəsindən aşağıda (-423 m) yerləşən, çox duzlu (337 ‰) göldür.", lat: 31.5, lng: 35.5 },
+      { name: "Tenqiz gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Qazaxıstan", note: "Qazaxıstan xırda təpəliyində şor göl.", lat: 50.4, lng: 68.9 },
+      { name: "Lobnor gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Çin", note: "Tarim çayının töküldüyü şor, axarsız hövzə gölü.", lat: 40.3, lng: 90.4 },
+      { name: "Ubsu-Nur gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Monqolustan, Rusiya", note: "Mərkəzi Asiyanın şimalında şor göl.", lat: 50.3, lng: 92.7 },
+      { name: "Elton gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Rusiya", note: "Xəzəryanı ovalığın şimalında şor göl.", lat: 49.1, lng: 46.7 },
+      { name: "Baskunçak gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Rusiya", note: "Xəzəryanı ovalıqda yüksək duzluluqlu şor göl.", lat: 48.2, lng: 46.8 },
+      { name: "Masazır gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Azərbaycan", note: "Abşeron yarımadasında duzlu göl.", lat: 40.49, lng: 49.73 },
+      { name: "Ağgöl", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Azərbaycan", note: "Mil düzündə yerləşir.", lat: 39.96, lng: 47.62 },
+      { name: "Sarısu gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Azərbaycan", note: "Kür–Araz ovalığında yerləşən ən böyük göldür.", lat: 39.77, lng: 48.62 },
+      { name: "Binəqədi gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Azərbaycan", note: "Abşeron yarımadasında yerləşir.", lat: 40.47, lng: 49.81 },
+
+      { name: "Baykal gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik (qrabende)", countries: "Rusiya", note: "Qrabendə yerləşən, tektonik mənşəli, şirinsulu olmaqla dünyanın ən dərin gölüdür (1620 m); Anqara axır.", lat: 53.5, lng: 108.0 },
+      { name: "Cenevrə gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "İsveçrə, Fransa", note: "Alp dağları ətəyində şirinsulu göl.", lat: 46.45, lng: 6.5 },
+      { name: "İnari gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Finlandiya", note: "Skandinaviya və Finlandiyanın şimalında şirinsulu göl.", lat: 68.9, lng: 27.8 },
+      { name: "Boden gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Almaniya, İsveçrə, Avstriya", note: "Reyn çayı hövzəsində şirinsulu göl.", lat: 47.6, lng: 9.4 },
+      { name: "İssık-Kul gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Qırğızıstan", note: "Cədvəldə şirin göl kimi qeyd olunub; dünyanın ikinci ən yüksək dağ gölüdür (Tyan-Şan).", lat: 42.4, lng: 77.3 },
+      { name: "Göyçə gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Ermənistan", note: "Cənubi Qafqazda ən böyük şirinsulu göldür; başlanğıc alan əsas çay Zəngiçay Araza tökülür.", lat: 40.3, lng: 45.3 },
+      { name: "Xanka gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Rusiya, Çin", note: "Uzaq Şərqdə yerləşən şirinsulu göl.", lat: 44.9, lng: 132.4 },
+      { name: "Ladoqa gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Rusiya", note: "Avropanın ən böyük şirinsulu gölüdür; Neva çayı ilə Baltikə bağlanır.", lat: 60.9, lng: 31.5 },
+      { name: "Oneqa gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Rusiya", note: "Şərqi Avropa düzənliyinin şimal-qərbində buzlaq-tektonik şirin göl.", lat: 61.7, lng: 35.4 },
+      { name: "Venern gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "İsveç", note: "Skandinaviya yarımadasında buzlaq mənşəli şirin göl.", lat: 58.9, lng: 13.4 },
+      { name: "Vettern gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "İsveç", note: "İsveçin cənubunda şirinsulu göl.", lat: 58.4, lng: 14.6 },
+      { name: "Sayma gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Finlandiya", note: "Finlandiyanın Göllər diyarında buzlaq mənşəli şirin göl.", lat: 61.3, lng: 28.1 },
+      { name: "Balaton gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq (və tektonik)", countries: "Macarıstan", note: "Mərkəzi Avropada dayaz şirinsulu göl.", lat: 46.8, lng: 17.7 },
+      { name: "Qarda gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "İtaliya", note: "Şimali İtaliyada buzlaq mənşəli şirin göl.", lat: 45.6, lng: 10.7 },
+      { name: "Çud gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Estoniya, Rusiya", note: "Çud–Pskov göllər sisteminin şirin gölü.", lat: 58.6, lng: 27.5 },
+      { name: "Taymır gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Rusiya", note: "Taymır yarımadasında arktik şirinsulu göl.", lat: 74.5, lng: 101.8 },
+      { name: "Xubsuqul gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Monqolustan", note: "Şimali Monqolustanda dərin şirinsulu göl.", lat: 51.0, lng: 100.2 },
+      { name: "Sarez gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarlı", origin: "Uçqun-bənd", originText: "Uçqun-bənd", countries: "Tacikistan", note: "Pamir dağlarında zəlzələ nəticəsində yaranmış uçqun-bənd gölü.", lat: 38.2, lng: 72.7 },
+      { name: "Kaala krater gölü", cont: "Avrasiya", salinity: "Şirin", flow: "Axarsız", origin: "Meteorit", originText: "Meteorit", countries: "Estoniya", note: "Saaremaa adasında meteorit kraterində yerləşən göl.", lat: 58.37, lng: 22.67 },
+      { name: "Çanı gölü", cont: "Avrasiya", salinity: "Şor", flow: "Axarsız", origin: "Karst", originText: "Karst", countries: "Rusiya", note: "Qərbi Sibirin cənubunda yerləşir.", lat: 54.9, lng: 77.4 },
+
+      // === AFRİKA ===
+      { name: "Viktoriya gölü", cont: "Afrika", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Keniya, Tanzaniya, Uqanda", note: "Afrikada ən böyük göldür; platformanın əyilmə sahəsində yerləşir; Ağ Nil buradan başlanır.", lat: -1.0, lng: 33.0 },
+      { name: "Tanqanika gölü", cont: "Afrika", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik (qrabende)", countries: "Burundi, Konqo DR, Tanzaniya, Zambiya", note: "Şirinsulu, qrabendə yerləşən, dərinliyinə görə ikinci ən dərin göldür (1470 m).", lat: -6.5, lng: 29.5 },
+      { name: "Nyasa (Malavi) gölü", cont: "Afrika", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik (qrabende)", countries: "Malavi, Mozambik, Tanzaniya", note: "Şirinsulu, qrabendə yerləşən dərin göl.", lat: -12.1, lng: 34.5 },
+      { name: "Tana gölü", cont: "Afrika", salinity: "Şirin", flow: "Axarlı", origin: "Vulkanik", originText: "Vulkanik-bənd", countries: "Efiopiya", note: "Efiopiya yaylasında vulkanik-bənd mənşəli şirinsulu göl; Mavi Nil buradan başlanır.", lat: 12.0, lng: 37.3 },
+      { name: "Çad gölü", cont: "Afrika", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik, qalıq", countries: "Kamerun, Niger, Nigeriya, Çad", note: "Şirinsulu, qalıq göldür; Şari çayı tökülür.", lat: 13.1, lng: 14.0 },
+      { name: "Rudolf (Turkana) gölü", cont: "Afrika", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Keniya, Efiopiya", note: "Şərqi Afrika rift zonasında yerləşir.", lat: 3.5, lng: 36.0 },
+      { name: "Assal gölü", cont: "Afrika", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Cibuti", note: "Şor, axarsız göl.", lat: 11.6, lng: 42.4 },
+      { name: "Qaetel gölü", cont: "Afrika", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Niger", note: "Yüksək duzluluğu (433 ‰) ilə qeyd olunur.", lat: 16.9, lng: 12.2 },
+
+      // === ŞİMALİ AMERİKA ===
+      { name: "Yuxarı göl", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "ABŞ, Kanada", note: "Ən böyük şirinsulu göldür (82,4 min km²); Böyük Göllərin ən dərin və ən yuxarı gölüdür.", lat: 47.7, lng: -87.5 },
+      { name: "Miçiqan gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "ABŞ", note: "Böyük Göllərdən tamamilə ABŞ ərazisində yerləşən şirin göl.", lat: 43.8, lng: -87.0 },
+      { name: "Huron gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "ABŞ, Kanada", note: "Böyük Göllər sisteminin şirinsulu gölü.", lat: 44.8, lng: -82.4 },
+      { name: "Eri gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "ABŞ, Kanada", note: "Böyük Göllər sisteminin nisbətən dayaz şirin gölü.", lat: 42.1, lng: -81.2 },
+      { name: "Ontario gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "ABŞ, Kanada", note: "Böyük Göllərdən Müqəddəs Lavrenti çayına bağlanan şirin göl.", lat: 43.7, lng: -77.9 },
+      { name: "Vinnipeq gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Kanada", note: "Kanadanın mərkəzində buzlaq mənşəli şirin göl.", lat: 52.1, lng: -97.2 },
+      { name: "Atabaska gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Kanada", note: "Kanadada buzlaq mənşəli şirinsulu göl.", lat: 59.1, lng: -109.5 },
+      { name: "Böyük Ayı gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Kanada", note: "Şimal qütb dairəsi yaxınlığında buzlaq şirin gölü.", lat: 66.0, lng: -120.5 },
+      { name: "Böyük Kölə gölü", cont: "Şimali Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Buzlaq", originText: "Buzlaq", countries: "Kanada", note: "Makkenzi çayının başlanğıc hövzəsində şirin göl.", lat: 61.5, lng: -114.0 },
+      { name: "Böyük Duzlu göl", cont: "Şimali Amerika", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "ABŞ", note: "Şimali Amerikada şor, axarsız göl.", lat: 41.1, lng: -112.5 },
+
+      // === CƏNUBİ AMERİKA ===
+      { name: "Titikaka gölü", cont: "Cənubi Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Peru, Boliviya", note: "Ən hündür gəmiçiliyə yararlı dağ gölüdür; And dağlarında yerləşir.", lat: -15.8, lng: -69.3 },
+      { name: "Nikaraqua gölü", cont: "Cənubi Amerika", salinity: "Şirin", flow: "Axarlı", origin: "Tektonik", originText: "Tektonik", countries: "Nikaraqua", note: "Tektonik mənşəli, şirinsulu göldür.", lat: 11.6, lng: -85.4 },
+      { name: "Poopo gölü", cont: "Cənubi Amerika", salinity: "Şirin", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Boliviya", note: "Mərkəzi And yaylasında yerləşir.", lat: -18.8, lng: -67.1 },
+      { name: "Marakaybo gölü", cont: "Cənubi Amerika", salinity: "Şor", flow: "Axarlı", origin: "Laqun", originText: "Laqun", countries: "Venesuela", note: "Karib dənizi ilə boğaz vasitəsilə əlaqəli laqun gölü.", lat: 9.8, lng: -71.6 },
+
+      // === AVSTRALİYA ===
+      { name: "Eyr gölü", cont: "Avstraliya", salinity: "Şor", flow: "Axarsız", origin: "Tektonik", originText: "Tektonik", countries: "Avstraliya", note: "Avstraliyanın ən aşağı nöqtəsində yerləşən şor, axarsız göl.", lat: -28.4, lng: 137.4 }
+    ];
+
+    const SALINITY_COLORS = {
+      "Şirin": "#2563eb",
+      "Şor": "#d97706"
+    };
+
+    const CONT_COLORS = {
+      "Avrasiya": "#2563eb",
+      "Afrika": "#d97706",
+      "Şimali Amerika": "#16a34a",
+      "Cənubi Amerika": "#9333ea",
+      "Avstraliya": "#e11d48"
+    };
+
+    const map = L.map("map", {
+      center: [24, 22],
+      zoom: 2.3,
+      minZoom: 2,
+      maxZoom: 12,
+      zoomControl: false,
+      worldCopyJump: true,
+      touchZoom: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      dragging: true
+    });
+
+    const layers = {
+      physical: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 8, maxZoom: 12, attribution: "Esri"
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "Esri"
+      }),
+      clean: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "CARTO"
+      })
+    };
+
+    let activeLayer = layers.physical.addTo(map);
+
+    let namesVisible = true;
+    let colorMode = "salinity";
+    let selectedWater = "all";
+    let selectedOrigin = "all";
+    let selectedCont = "all";
+    let quizCountSetting = "10";
+
+    let quizMode = false;
+    let quizQueue = [];
+    let currentTarget = null;
+    let qRight = 0, qWrong = 0, qScore = 0, qStreak = 0;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let markerEntries = [];
+
+    function getFilteredLakes() {
+      return LAKES.filter(l => {
+        if (selectedWater === "Şirin" && l.salinity !== "Şirin") return false;
+        if (selectedWater === "Şor" && l.salinity !== "Şor") return false;
+        if (selectedWater === "Axarlı" && l.flow !== "Axarlı") return false;
+        if (selectedWater === "Axarsız" && l.flow !== "Axarsız") return false;
+        if (selectedOrigin !== "all" && l.origin !== selectedOrigin) return false;
+        if (selectedCont !== "all" && l.cont !== selectedCont) return false;
+        return true;
+      });
+    }
+
+    function getMarkerColor(l) {
+      if (colorMode === "same") return "#0284c7";
+      if (colorMode === "continent") return CONT_COLORS[l.cont] || "#2563eb";
+      return SALINITY_COLORS[l.salinity] || "#2563eb";
+    }
+
+    function createIcon(color) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="lake-marker" style="background:${color};"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+    }
+
+    function buildPopupHtml(l) {
+      const salClass = l.salinity === "Şirin" ? "b-fresh" : "b-salt";
+      const flowClass = l.flow === "Axarlı" ? "b-flow" : "b-closed";
+
+      return `
+        <div class="popup-card">
+          <div class="popup-title">${l.name}</div>
+          <div class="popup-badges">
+            <span class="badge">${l.cont}</span>
+            <span class="badge ${salClass}">${l.salinity}</span>
+            <span class="badge ${flowClass}">${l.flow}</span>
+          </div>
+          <div class="info-box origin">
+            <span class="info-lbl">Mənşəyi</span>
+            ${l.originText}
+          </div>
+          <div class="info-box countries">
+            <span class="info-lbl">Aid olduğu ərazilər / ölkələr</span>
+            ${l.countries}
+          </div>
+          ${l.note ? `<div class="info-box"><span class="info-lbl">Xüsusiyyətlər</span>${l.note}</div>` : ""}
+        </div>
+      `;
+    }
+
+    function renderMarkers() {
+      markerEntries.forEach(item => map.removeLayer(item.marker));
+      markerEntries = [];
+
+      const list = getFilteredLakes();
+      document.getElementById("countBadge").textContent = `${list.length} göl`;
+
+      list.forEach(l => {
+        const marker = L.marker([l.lat, l.lng], {
+          icon: createIcon(getMarkerColor(l))
+        }).addTo(map);
+
+        marker.bindTooltip(l.name.replace(" gölü", ""), {
+          permanent: namesVisible && !quizMode,
+          direction: "top",
+          offset: [0, -9],
+          className: "lake-label"
+        });
+
+        marker.bindPopup(buildPopupHtml(l), { maxWidth: 285 });
+
+        marker.on("click", () => {
+          if (quizMode && currentTarget) {
+            marker.closePopup();
+            handleQuizClick(l);
+          } else {
+            marker.openPopup();
+          }
+        });
+
+        markerEntries.push({ l, marker });
+      });
+    }
+
+    const toggleNamesBtn = document.getElementById("toggleNamesBtn");
+    toggleNamesBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      namesVisible = !namesVisible;
+      toggleNamesBtn.textContent = namesVisible ? "Adları gizlət" : "Adları göstər";
+      toggleNamesBtn.classList.toggle("primary", namesVisible);
+      toggleNamesBtn.classList.toggle("active", !namesVisible);
+      renderMarkers();
+    });
+
+    const menuBtn = document.getElementById("menuBtn");
+    const optionsPanel = document.getElementById("optionsPanel");
+    menuBtn.addEventListener("click", () => {
+      optionsPanel.classList.toggle("open");
+      menuBtn.classList.toggle("active", optionsPanel.classList.contains("open"));
+    });
+
+    map.on("click", () => {
+      if (optionsPanel.classList.contains("open")) {
+        optionsPanel.classList.remove("open");
+        menuBtn.classList.remove("active");
+      }
+    });
+
+    function setupChips(containerId, callback) {
+      const container = document.getElementById(containerId);
+      container.querySelectorAll(".chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll(".chip").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          callback(btn);
+        });
+      });
+    }
+
+    setupChips("layerChips", btn => {
+      map.removeLayer(activeLayer);
+      activeLayer = layers[btn.dataset.layer].addTo(map);
+    });
+
+    setupChips("colorModeChips", btn => {
+      colorMode = btn.dataset.cmode;
+      renderMarkers();
+    });
+
+    setupChips("waterChips", btn => {
+      selectedWater = btn.dataset.water;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("originChips", btn => {
+      selectedOrigin = btn.dataset.origin;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("contChips", btn => {
+      selectedCont = btn.dataset.cont;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("quizCountChips", btn => {
+      quizCountSetting = btn.dataset.qcount;
+      if (quizMode) startQuiz();
+    });
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      selectedWater = "all";
+      selectedOrigin = "all";
+      selectedCont = "all";
+      ["waterChips", "originChips", "contChips"].forEach(id => {
+        const chips = document.getElementById(id).querySelectorAll(".chip");
+        chips.forEach((c, idx) => c.classList.toggle("selected", idx === 0));
+      });
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      map.setView([24, 22], 2.3, { animate: true });
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+    });
+
+    // === YARIŞ (ÖZÜNÜ YOXLA) ===
+    const quizBtn = document.getElementById("quizBtn");
+    const quizBar = document.getElementById("quizBar");
+    const quizTargetEl = document.getElementById("quizTarget");
+    const quizHintEl = document.getElementById("quizHint");
+    const quizFeedbackEl = document.getElementById("quizFeedback");
+    const qRightEl = document.getElementById("qRight");
+    const qWrongEl = document.getElementById("qWrong");
+    const qLeftEl = document.getElementById("qLeft");
+    const qScoreEl = document.getElementById("qScore");
+    const qStreakEl = document.getElementById("qStreak");
+    const qTimerEl = document.getElementById("qTimer");
+    const hintBtn = document.getElementById("hintBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const restartQuizBtn = document.getElementById("restartQuizBtn");
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      elapsedSeconds = 0;
+      qTimerEl.textContent = "00:00";
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        qTimerEl.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startQuiz() {
+      const pool = getFilteredLakes();
+      if (pool.length === 0) {
+        alert("Seçilmiş filtrlərə uyğun göl yoxdur. Filtrləri sıfırlayın.");
+        return;
+      }
+      quizMode = true;
+      qRight = 0; qWrong = 0; qScore = 0; qStreak = 0;
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const limit = quizCountSetting === "all" ? shuffled.length : Math.min(Number(quizCountSetting), shuffled.length);
+      quizQueue = shuffled.slice(0, limit);
+
+      quizBtn.textContent = "Yarışı bitir";
+      quizBtn.classList.add("quiz-active");
+      quizBar.classList.add("open");
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+
+      hintBtn.style.display = "inline-block";
+      skipBtn.style.display = "inline-block";
+      restartQuizBtn.style.display = "none";
+
+      startTimer();
+      renderMarkers();
+      nextQuestion();
+    }
+
+    function stopQuiz() {
+      quizMode = false;
+      currentTarget = null;
+      stopTimer();
+      quizBtn.textContent = "Yarış (Özünü yoxla)";
+      quizBtn.classList.remove("quiz-active");
+      quizBar.classList.remove("open");
+      renderMarkers();
+    }
+
+    function updateQuizStats() {
+      qRightEl.textContent = qRight;
+      qWrongEl.textContent = qWrong;
+      qScoreEl.textContent = qScore;
+      qStreakEl.textContent = qStreak;
+    }
+
+    function nextQuestion() {
+      updateQuizStats();
+      quizHintEl.textContent = "";
+      quizFeedbackEl.textContent = "";
+
+      if (quizQueue.length === 0) {
+        currentTarget = null;
+        stopTimer();
+        qLeftEl.textContent = "0";
+        const total = qRight + qWrong;
+        const acc = total ? Math.round((qRight / total) * 100) : 0;
+        quizTargetEl.textContent = "Yarış bitdi!";
+        quizFeedbackEl.innerHTML = `<span class="ok">Xal: ${qScore} • Dəqiqlik: ${acc}% • Vaxt: ${formatTime(elapsedSeconds)}</span>`;
+        hintBtn.style.display = "none";
+        skipBtn.style.display = "none";
+        restartQuizBtn.style.display = "inline-block";
+        return;
+      }
+
+      currentTarget = quizQueue.shift();
+      quizTargetEl.textContent = currentTarget.name;
+      qLeftEl.textContent = quizQueue.length + 1;
+    }
+
+    function handleQuizClick(clickedLake) {
+      if (!currentTarget) return;
+      if (clickedLake.name === currentTarget.name) {
+        qRight++;
+        qStreak++;
+        const bonus = qStreak >= 3 ? 5 : 0;
+        qScore += 10 + bonus;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="ok">Düzdür! ${clickedLake.name} (+${10 + bonus} xal)</span>`;
+        setTimeout(nextQuestion, 700);
+      } else {
+        qWrong++;
+        qStreak = 0;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="err">Səhvdir — bu ${clickedLake.name}dür</span>`;
+      }
+    }
+
+    hintBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      quizHintEl.textContent = `İpucu: ${currentTarget.cont} • ${currentTarget.salinity}, ${currentTarget.flow} • Mənşə: ${currentTarget.originText}`;
+    });
+
+    skipBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      qWrong++;
+      qStreak = 0;
+      updateQuizStats();
+      const target = currentTarget;
+      const entry = markerEntries.find(e => e.l.name === target.name);
+      quizFeedbackEl.innerHTML = `<span class="err">Yeri göstərilir: ${target.name}</span>`;
+      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 4.5), { duration: 0.7 });
+      if (entry) {
+        setTimeout(() => entry.marker.openPopup(), 450);
+      }
+      currentTarget = null;
+      setTimeout(() => {
+        if (entry) entry.marker.closePopup();
+        if (quizMode) nextQuestion();
+      }, 2300);
+    });
+
+    restartQuizBtn.addEventListener("click", startQuiz);
+
+    quizBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      else startQuiz();
+    });
+
+    renderMarkers();
+  </script>
+</body>
+</html>

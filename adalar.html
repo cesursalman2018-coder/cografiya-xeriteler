@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dünya Adaları — İnteraktiv Xəritə və Yarış</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #aadaff;
+    }
+
+    /* Üst panel */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 6px 8px;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+      max-width: 96vw;
+    }
+    .btn {
+      border: none;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.primary { background: #2563eb; color: #fff; }
+    .btn.active { background: #0f172a; color: #fff; }
+    .btn.quiz-active { background: #dc2626; color: #fff; }
+    .btn.sm { font-size: 12px; padding: 6px 10px; }
+
+    /* Açılan seçimlər paneli */
+    .panel {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      width: 350px;
+      max-width: 94vw;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      display: none;
+      max-height: 76vh;
+      overflow-y: auto;
+    }
+    .panel.open { display: block; }
+    .panel-section { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .panel-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.selected {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Yarış (Özünü yoxla) paneli */
+    .quiz-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      padding: 12px 15px;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      width: 340px;
+      max-width: 94vw;
+      text-align: center;
+    }
+    .quiz-bar.open { display: flex; }
+    .quiz-top-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .quiz-top-meta b { color: #f8fafc; }
+    .quiz-question { font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .quiz-question span { color: #38bdf8; }
+    .quiz-hint-text { font-size: 12px; color: #fde047; min-height: 16px; }
+    .quiz-feedback { font-size: 13px; font-weight: 600; min-height: 18px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .quiz-actions { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+    .qbtn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .qbtn:active { transform: scale(0.96); }
+    .qbtn.restart { background: #2563eb; border-color: #2563eb; }
+
+    /* Marker və etiketlər */
+    .isl-marker {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease;
+    }
+    .isl-marker:hover { transform: scale(1.3); }
+    .isl-label {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      white-space: nowrap;
+    }
+    .leaflet-tooltip-top:before,
+    .leaflet-tooltip-bottom:before,
+    .leaflet-tooltip-left:before,
+    .leaflet-tooltip-right:before { display: none; }
+
+    .popup-box { text-align: center; padding: 2px 4px; min-width: 140px; }
+    .popup-name { font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+    .popup-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-bottom: 3px; }
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .tag.kontinent { background: #dcfce7; color: #166534; }
+    .tag.vulkanik { background: #dbeafe; color: #1e40af; }
+    .tag.mercan { background: #fee2e2; color: #991b1b; }
+    .popup-note { font-size: 11px; color: #475569; margin-top: 3px; }
+
+    .count-badge {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 520px) {
+      .btn { font-size: 12px; padding: 7px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+  <div id="countBadge" class="count-badge">101 ada</div>
+
+  <!-- Üst düymələr -->
+  <div class="top-bar">
+    <button id="toggleNamesBtn" class="btn primary">Adları gizlət</button>
+    <button id="quizBtn" class="btn">Yarış (Özünü yoxla)</button>
+    <button id="menuBtn" class="btn">Seçimlər</button>
+  </div>
+
+  <!-- Seçimlər menyusu -->
+  <div id="optionsPanel" class="panel">
+    <div class="panel-section">
+      <div class="panel-title">Xəritə görünüşü</div>
+      <div class="chip-group" id="layerChips">
+        <button class="chip selected" data-layer="physical">Fiziki (Relyef)</button>
+        <button class="chip" data-layer="satellite">Peyk</button>
+        <button class="chip" data-layer="clean">Sadə (Adsız)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Rəngləndirmə</div>
+      <div class="chip-group" id="colorModeChips">
+        <button class="chip selected" data-cmode="origin">Mənşəyinə görə</button>
+        <button class="chip" data-cmode="ocean">Okeana görə</button>
+        <button class="chip" data-cmode="same">Hamısı eyni (Çətin)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Mənşəyinə görə filtr</div>
+      <div class="chip-group" id="originChips">
+        <button class="chip selected" data-origin="all">Hamısı</button>
+        <button class="chip" data-origin="Kontinent"><span class="dot" style="background:#16a34a"></span>Kontinent</button>
+        <button class="chip" data-origin="Vulkanik"><span class="dot" style="background:#2563eb"></span>Vulkanik</button>
+        <button class="chip" data-origin="Mərcan"><span class="dot" style="background:#e11d48"></span>Mərcan</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Okeanlara görə filtr</div>
+      <div class="chip-group" id="oceanChips">
+        <button class="chip selected" data-ocean="all">Hamısı</button>
+        <button class="chip" data-ocean="Sakit okean">Sakit</button>
+        <button class="chip" data-ocean="Atlantik okean">Atlantik</button>
+        <button class="chip" data-ocean="Hind okeanı">Hind</button>
+        <button class="chip" data-ocean="Şimal Buzlu okean">Şimal Buzlu</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Bölgə / Arxipelaq</div>
+      <div class="chip-group" id="groupChips">
+        <button class="chip selected" data-group="all">Hamısı</button>
+        <button class="chip" data-group="Melaneziya">Melaneziya</button>
+        <button class="chip" data-group="Mikroneziya">Mikroneziya</button>
+        <button class="chip" data-group="Polineziya">Polineziya</button>
+        <button class="chip" data-group="Malay">Malay (Zond)</button>
+        <button class="chip" data-group="Yapon">Yapon</button>
+        <button class="chip" data-group="Filippin">Filippin</button>
+        <button class="chip" data-group="Antil">Antil</button>
+        <button class="chip" data-group="Kanada-Arktika">Kanada-Arktika</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Yarışda sual sayı</div>
+      <div class="chip-group" id="quizCountChips">
+        <button class="chip selected" data-qcount="10">10 sual</button>
+        <button class="chip" data-qcount="20">20 sual</button>
+        <button class="chip" data-qcount="all">Seçilənlərin hamısı</button>
+      </div>
+    </div>
+
+    <div class="panel-section" style="display:flex; gap:6px;">
+      <button id="resetFiltersBtn" class="btn sm" style="flex:1;">Filtrləri sıfırla</button>
+      <button id="resetViewBtn" class="btn sm" style="flex:1;">Dünyaya qayıt</button>
+    </div>
+  </div>
+
+  <!-- Yarış (Özünü yoxla) paneli -->
+  <div id="quizBar" class="quiz-bar">
+    <div class="quiz-top-meta">
+      <div>Xal: <b id="qScore">0</b> | Seriya: <b id="qStreak">0</b></div>
+      <div>Vaxt: <b id="qTimer">00:00</b></div>
+    </div>
+    <div class="quiz-question">Xəritədə tap: <span id="quizTarget"></span></div>
+    <div class="quiz-hint-text" id="quizHint"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div class="quiz-top-meta" style="justify-content:center; gap:14px;">
+      <div>Düz: <b id="qRight" style="color:#4ade80;">0</b></div>
+      <div>Səhv: <b id="qWrong" style="color:#f87171;">0</b></div>
+      <div>Qalan: <b id="qLeft">0</b></div>
+    </div>
+    <div class="quiz-actions" id="quizActions">
+      <button class="qbtn" id="hintBtn">İpucu</button>
+      <button class="qbtn" id="skipBtn">Göstər və keç</button>
+      <button class="qbtn restart" id="restartQuizBtn" style="display:none;">Yenidən başla</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // 101 adanın tam siyahısı (Okean, Mənşə, Arxipelaq/Bölgə və koordinatlar)
+    const ISLANDS = [
+      // === SAKİT OKEAN ===
+      { name: "Aleut adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "", note: "", lat: 52.0, lng: -175.0 },
+      { name: "Kuril adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "", note: "", lat: 47.0, lng: 152.0 },
+      { name: "Saxalin", ocean: "Sakit okean", origin: "Kontinent", group: "", note: "", lat: 51.0, lng: 143.0 },
+      { name: "Hokkaydo", ocean: "Sakit okean", origin: "Kontinent", group: "Yapon", note: "Yapon arxipelaqı", lat: 43.3, lng: 142.8 },
+      { name: "Honsü", ocean: "Sakit okean", origin: "Kontinent", group: "Yapon", note: "Yapon arxipelaqı", lat: 36.3, lng: 138.3 },
+      { name: "Küsü", ocean: "Sakit okean", origin: "Kontinent", group: "Yapon", note: "Yapon arxipelaqı", lat: 32.7, lng: 131.0 },
+      { name: "Sikoku", ocean: "Sakit okean", origin: "Kontinent", group: "Yapon", note: "Yapon arxipelaqı", lat: 33.7, lng: 133.5 },
+      { name: "Rükü adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "", note: "", lat: 26.5, lng: 127.8 },
+      { name: "Tayvan", ocean: "Sakit okean", origin: "Kontinent", group: "", note: "", lat: 23.7, lng: 121.0 },
+      { name: "Luson", ocean: "Sakit okean", origin: "Kontinent", group: "Filippin", note: "Filippin arxipelaqı", lat: 16.5, lng: 121.2 },
+      { name: "Mindanao", ocean: "Sakit okean", origin: "Kontinent", group: "Filippin", note: "Filippin arxipelaqı", lat: 7.5, lng: 125.0 },
+      { name: "Kalimantan", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Böyük Zond • 748 min km²", lat: 0.5, lng: 114.5 },
+      { name: "Sumatra", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Böyük Zond", lat: -0.5, lng: 101.5 },
+      { name: "Yava", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Böyük Zond", lat: -7.5, lng: 110.0 },
+      { name: "Sulavesi", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Böyük Zond", lat: -2.0, lng: 120.5 },
+      { name: "Bali", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Kiçik Zond", lat: -8.4, lng: 115.2 },
+      { name: "Flores", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Kiçik Zond", lat: -8.6, lng: 121.2 },
+      { name: "Timor", ocean: "Sakit okean", origin: "Kontinent", group: "Malay", note: "Kiçik Zond", lat: -9.2, lng: 125.0 },
+      { name: "Yeni Qvineya", ocean: "Sakit okean", origin: "Kontinent", group: "Melaneziya", note: "Melaneziya • 785 min km²", lat: -5.5, lng: 141.0 },
+      { name: "Solomon adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "Melaneziya", note: "Melaneziya", lat: -9.2, lng: 160.2 },
+      { name: "Yeni Hebrid (Vanuatu)", ocean: "Sakit okean", origin: "Vulkanik", group: "Melaneziya", note: "Melaneziya", lat: -16.0, lng: 167.2 },
+      { name: "Yeni Kaledoniya", ocean: "Sakit okean", origin: "Kontinent", group: "Melaneziya", note: "Melaneziya", lat: -21.3, lng: 165.5 },
+      { name: "Fici", ocean: "Sakit okean", origin: "Vulkanik", group: "Melaneziya", note: "Melaneziya", lat: -17.8, lng: 178.0 },
+      { name: "Karolin adaları", ocean: "Sakit okean", origin: "Mərcan", group: "Mikroneziya", note: "Mikroneziya", lat: 7.4, lng: 147.0 },
+      { name: "Marşall adaları", ocean: "Sakit okean", origin: "Mərcan", group: "Mikroneziya", note: "Mikroneziya", lat: 7.1, lng: 171.2 },
+      { name: "Marian adaları", ocean: "Sakit okean", origin: "Mərcan", group: "Mikroneziya", note: "Mikroneziya", lat: 15.2, lng: 145.7 },
+      { name: "Hilbert (Kiribati)", ocean: "Sakit okean", origin: "Mərcan", group: "Mikroneziya", note: "Mikroneziya", lat: 1.4, lng: 173.0 },
+      { name: "Quam", ocean: "Sakit okean", origin: "Mərcan", group: "Mikroneziya", note: "Mikroneziya", lat: 13.4, lng: 144.8 },
+      { name: "Nauru", ocean: "Sakit okean", origin: "Mərcan", group: "Mikroneziya", note: "Mikroneziya", lat: -0.5, lng: 166.9 },
+      { name: "Havay adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "Polineziya", note: "Polineziya", lat: 20.5, lng: -157.5 },
+      { name: "Samoa", ocean: "Sakit okean", origin: "Vulkanik", group: "Polineziya", note: "Polineziya", lat: -13.8, lng: -172.1 },
+      { name: "Tonqa", ocean: "Sakit okean", origin: "Vulkanik", group: "Polineziya", note: "Polineziya", lat: -21.2, lng: -175.2 },
+      { name: "Tuvalu", ocean: "Sakit okean", origin: "Mərcan", group: "Polineziya", note: "Polineziya", lat: -7.5, lng: 178.0 },
+      { name: "Kuk adaları", ocean: "Sakit okean", origin: "Mərcan", group: "Polineziya", note: "Polineziya", lat: -21.2, lng: -159.8 },
+      { name: "Yeni Zelandiya", ocean: "Sakit okean", origin: "Kontinent", group: "Polineziya", note: "Polineziya", lat: -41.5, lng: 173.0 },
+      { name: "Taiti (Cəmiyyət)", ocean: "Sakit okean", origin: "Mərcan", group: "Polineziya", note: "Polineziya", lat: -17.6, lng: -149.4 },
+      { name: "Tuamotu", ocean: "Sakit okean", origin: "Mərcan", group: "Polineziya", note: "Polineziya", lat: -18.0, lng: -141.5 },
+      { name: "Markiz adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "Polineziya", note: "Polineziya", lat: -9.0, lng: -139.5 },
+      { name: "Pasxa adası", ocean: "Sakit okean", origin: "Vulkanik", group: "Polineziya", note: "Polineziya", lat: -27.1, lng: -109.3 },
+      { name: "Qalapaqos adaları", ocean: "Sakit okean", origin: "Vulkanik", group: "", note: "", lat: -0.6, lng: -90.5 },
+      { name: "Vankuver", ocean: "Sakit okean", origin: "Kontinent", group: "", note: "", lat: 49.6, lng: -125.5 },
+      { name: "Böyük Sədd rifi", ocean: "Sakit okean", origin: "Mərcan", group: "", note: "Ən iri mərcan rifi", lat: -18.3, lng: 147.7 },
+
+      // === ATLANTİK OKEAN ===
+      { name: "İslandiya", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 64.9, lng: -18.5 },
+      { name: "Farer adaları", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 62.0, lng: -6.8 },
+      { name: "İrlandiya", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "", lat: 53.2, lng: -8.0 },
+      { name: "Böyük Britaniya", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "", lat: 54.5, lng: -2.5 },
+      { name: "Balear adaları", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 39.6, lng: 2.9 },
+      { name: "Korsika", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 42.1, lng: 9.1 },
+      { name: "Sardiniya", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 40.0, lng: 9.0 },
+      { name: "Siciliya", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 37.6, lng: 14.1 },
+      { name: "Malta", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 35.9, lng: 14.4 },
+      { name: "Krit", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 35.2, lng: 24.9 },
+      { name: "Kipr", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "Aralıq dənizi", lat: 35.1, lng: 33.4 },
+      { name: "Azor adaları", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 38.5, lng: -28.0 },
+      { name: "Madeyra", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 32.7, lng: -16.9 },
+      { name: "Kanar adaları", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 28.3, lng: -16.5 },
+      { name: "Yaşıl Burun (Kabo-Verde)", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 16.0, lng: -24.0 },
+      { name: "San-Tome", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: 0.2, lng: 6.6 },
+      { name: "Vozneseniya", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: -7.9, lng: -14.4 },
+      { name: "Müqəddəs Yelena", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: -15.9, lng: -5.7 },
+      { name: "Tristan da Kunya", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: -37.1, lng: -12.3 },
+      { name: "Folklend adaları", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "", lat: -51.8, lng: -59.5 },
+      { name: "Cənubi Georgiya", ocean: "Atlantik okean", origin: "Vulkanik", group: "", note: "", lat: -54.4, lng: -36.6 },
+      { name: "Kuba", ocean: "Atlantik okean", origin: "Kontinent", group: "Antil", note: "Böyük Antil", lat: 21.5, lng: -79.5 },
+      { name: "Haiti", ocean: "Atlantik okean", origin: "Kontinent", group: "Antil", note: "Böyük Antil", lat: 19.0, lng: -71.5 },
+      { name: "Yamayka", ocean: "Atlantik okean", origin: "Kontinent", group: "Antil", note: "Böyük Antil", lat: 18.1, lng: -77.3 },
+      { name: "Puerto-Riko", ocean: "Atlantik okean", origin: "Kontinent", group: "Antil", note: "Böyük Antil", lat: 18.2, lng: -66.5 },
+      { name: "Barbados", ocean: "Atlantik okean", origin: "Mərcan", group: "Antil", note: "Kiçik Antil", lat: 13.2, lng: -59.5 },
+      { name: "Martinika", ocean: "Atlantik okean", origin: "Mərcan", group: "Antil", note: "Kiçik Antil", lat: 14.6, lng: -61.0 },
+      { name: "Dominika", ocean: "Atlantik okean", origin: "Vulkanik", group: "Antil", note: "Kiçik Antil", lat: 15.4, lng: -61.4 },
+      { name: "Qrenada", ocean: "Atlantik okean", origin: "Vulkanik", group: "Antil", note: "Kiçik Antil", lat: 12.1, lng: -61.7 },
+      { name: "Antiqua", ocean: "Atlantik okean", origin: "Mərcan", group: "Antil", note: "Kiçik Antil", lat: 17.1, lng: -61.8 },
+      { name: "Sent-Kits", ocean: "Atlantik okean", origin: "Vulkanik", group: "Antil", note: "Kiçik Antil", lat: 17.3, lng: -62.7 },
+      { name: "Tobaqo", ocean: "Atlantik okean", origin: "Kontinent", group: "Antil", note: "Kiçik Antil", lat: 11.2, lng: -60.7 },
+      { name: "Baham adaları", ocean: "Atlantik okean", origin: "Mərcan", group: "", note: "", lat: 24.5, lng: -76.0 },
+      { name: "Bermud adaları", ocean: "Atlantik okean", origin: "Mərcan", group: "", note: "", lat: 32.3, lng: -64.8 },
+      { name: "Nyufaundlend", ocean: "Atlantik okean", origin: "Kontinent", group: "", note: "", lat: 48.5, lng: -56.0 },
+
+      // === HİND OKEANI ===
+      { name: "Madaqaskar", ocean: "Hind okeanı", origin: "Kontinent", group: "", note: "587 min km²", lat: -19.5, lng: 46.8 },
+      { name: "Komor adaları", ocean: "Hind okeanı", origin: "Vulkanik", group: "", note: "", lat: -11.9, lng: 43.4 },
+      { name: "Seyşel adaları", ocean: "Hind okeanı", origin: "Mərcan", group: "", note: "", lat: -4.6, lng: 55.5 },
+      { name: "Maskaren adaları", ocean: "Hind okeanı", origin: "Vulkanik", group: "", note: "", lat: -20.5, lng: 56.5 },
+      { name: "Kergelen adaları", ocean: "Hind okeanı", origin: "Vulkanik", group: "", note: "", lat: -49.3, lng: 69.3 },
+      { name: "Zanzibar", ocean: "Hind okeanı", origin: "Kontinent", group: "", note: "", lat: -6.1, lng: 39.3 },
+      { name: "Sokotra", ocean: "Hind okeanı", origin: "Kontinent", group: "", note: "", lat: 12.5, lng: 53.9 },
+      { name: "Lakkadiv adaları", ocean: "Hind okeanı", origin: "Mərcan", group: "", note: "", lat: 10.5, lng: 72.6 },
+      { name: "Maldiv adaları", ocean: "Hind okeanı", origin: "Mərcan", group: "", note: "", lat: 3.2, lng: 73.2 },
+      { name: "Şri-Lanka", ocean: "Hind okeanı", origin: "Kontinent", group: "", note: "", lat: 7.8, lng: 80.7 },
+      { name: "Andaman adaları", ocean: "Hind okeanı", origin: "Vulkanik", group: "", note: "", lat: 12.5, lng: 92.8 },
+      { name: "Tasmaniya", ocean: "Hind okeanı", origin: "Kontinent", group: "", note: "", lat: -42.0, lng: 146.6 },
+
+      // === ŞİMAL BUZLU OKEAN ===
+      { name: "Qrenlandiya", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "Ən böyük ada • 2,1 mln km²", lat: 72.0, lng: -40.0 },
+      { name: "Baffin torpağı", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "Kanada-Arktika", note: "Kanada-Arktika arxipelaqı", lat: 68.0, lng: -72.0 },
+      { name: "Elsmir", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "Kanada-Arktika", note: "Kanada-Arktika arxipelaqı", lat: 79.8, lng: -79.0 },
+      { name: "Viktoriya", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "Kanada-Arktika", note: "Kanada-Arktika arxipelaqı", lat: 71.0, lng: -110.0 },
+      { name: "Devon", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "Kanada-Arktika", note: "Kanada-Arktika arxipelaqı", lat: 75.1, lng: -88.0 },
+      { name: "Banks", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "Kanada-Arktika", note: "Kanada-Arktika arxipelaqı", lat: 73.0, lng: -121.5 },
+      { name: "Vrangel adası", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "", lat: 71.2, lng: -179.5 },
+      { name: "Novosibir adaları", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "", lat: 75.2, lng: 142.0 },
+      { name: "Şimal Torpağı", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "", lat: 79.5, lng: 98.0 },
+      { name: "Frans-İosif torpağı", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "Arxipelaq", lat: 80.6, lng: 54.0 },
+      { name: "Yeni Torpaq", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "", lat: 74.0, lng: 56.0 },
+      { name: "Şpitsbergen", ocean: "Şimal Buzlu okean", origin: "Kontinent", group: "", note: "Arxipelaq", lat: 78.5, lng: 16.0 }
+    ];
+
+    const ORIGIN_COLORS = {
+      "Kontinent": "#16a34a",
+      "Vulkanik": "#2563eb",
+      "Mərcan": "#e11d48"
+    };
+
+    const OCEAN_COLORS = {
+      "Sakit okean": "#ef4444",
+      "Atlantik okean": "#2563eb",
+      "Hind okeanı": "#16a34a",
+      "Şimal Buzlu okean": "#9333ea"
+    };
+
+    // Xəritə (+ / - düymələri olmadan, tam sensor idarəetmə)
+    const map = L.map("map", {
+      center: [20, 15],
+      zoom: 2.3,
+      minZoom: 2,
+      maxZoom: 12,
+      zoomControl: false,
+      worldCopyJump: true,
+      touchZoom: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      dragging: true
+    });
+
+    const layers = {
+      physical: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 8, maxZoom: 12, attribution: "Esri"
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "Esri"
+      }),
+      clean: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "CARTO"
+      })
+    };
+
+    let activeLayer = layers.physical.addTo(map);
+
+    // Vəziyyət
+    let namesVisible = true;
+    let colorMode = "origin";
+    let selectedOrigin = "all";
+    let selectedOcean = "all";
+    let selectedGroup = "all";
+    let quizCountSetting = "10";
+
+    let quizMode = false;
+    let quizQueue = [];
+    let currentTarget = null;
+    let qRight = 0, qWrong = 0, qScore = 0, qStreak = 0;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let markerEntries = [];
+
+    function getFilteredIslands() {
+      return ISLANDS.filter(isl => {
+        if (selectedOrigin !== "all" && isl.origin !== selectedOrigin) return false;
+        if (selectedOcean !== "all" && isl.ocean !== selectedOcean) return false;
+        if (selectedGroup !== "all" && isl.group !== selectedGroup) return false;
+        return true;
+      });
+    }
+
+    function getMarkerColor(isl) {
+      if (colorMode === "same") return "#e11d48";
+      if (colorMode === "ocean") return OCEAN_COLORS[isl.ocean] || "#2563eb";
+      return ORIGIN_COLORS[isl.origin] || "#16a34a";
+    }
+
+    function createIcon(color) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="isl-marker" style="background:${color};"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+    }
+
+    function originClass(o) {
+      if (o === "Kontinent") return "kontinent";
+      if (o === "Vulkanik") return "vulkanik";
+      return "mercan";
+    }
+
+    function renderMarkers() {
+      markerEntries.forEach(item => map.removeLayer(item.marker));
+      markerEntries = [];
+
+      const list = getFilteredIslands();
+      document.getElementById("countBadge").textContent = `${list.length} ada`;
+
+      list.forEach(isl => {
+        const marker = L.marker([isl.lat, isl.lng], {
+          icon: createIcon(getMarkerColor(isl))
+        }).addTo(map);
+
+        marker.bindTooltip(isl.name, {
+          permanent: namesVisible && !quizMode,
+          direction: "top",
+          offset: [0, -9],
+          className: "isl-label"
+        });
+
+        marker.bindPopup(
+          `<div class="popup-box">
+            <div class="popup-name">${isl.name}</div>
+            <div class="popup-tags">
+              <span class="tag ${originClass(isl.origin)}">${isl.origin}</span>
+              <span class="tag">${isl.ocean}</span>
+            </div>
+            ${isl.note ? `<div class="popup-note">${isl.note}</div>` : ""}
+          </div>`
+        );
+
+        marker.on("click", () => {
+          if (quizMode && currentTarget) {
+            marker.closePopup();
+            handleQuizClick(isl);
+          } else {
+            marker.openPopup();
+          }
+        });
+
+        markerEntries.push({ isl, marker });
+      });
+    }
+
+    // Adları gizlət / göstər
+    const toggleNamesBtn = document.getElementById("toggleNamesBtn");
+    toggleNamesBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      namesVisible = !namesVisible;
+      toggleNamesBtn.textContent = namesVisible ? "Adları gizlət" : "Adları göstər";
+      toggleNamesBtn.classList.toggle("primary", namesVisible);
+      toggleNamesBtn.classList.toggle("active", !namesVisible);
+      renderMarkers();
+    });
+
+    // Seçimlər paneli
+    const menuBtn = document.getElementById("menuBtn");
+    const optionsPanel = document.getElementById("optionsPanel");
+    menuBtn.addEventListener("click", () => {
+      optionsPanel.classList.toggle("open");
+      menuBtn.classList.toggle("active", optionsPanel.classList.contains("open"));
+    });
+
+    map.on("click", () => {
+      if (optionsPanel.classList.contains("open")) {
+        optionsPanel.classList.remove("open");
+        menuBtn.classList.remove("active");
+      }
+    });
+
+    // Chip qrupları
+    function setupChips(containerId, callback) {
+      const container = document.getElementById(containerId);
+      container.querySelectorAll(".chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll(".chip").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          callback(btn);
+        });
+      });
+    }
+
+    setupChips("layerChips", btn => {
+      map.removeLayer(activeLayer);
+      activeLayer = layers[btn.dataset.layer].addTo(map);
+    });
+
+    setupChips("colorModeChips", btn => {
+      colorMode = btn.dataset.cmode;
+      renderMarkers();
+    });
+
+    setupChips("originChips", btn => {
+      selectedOrigin = btn.dataset.origin;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("oceanChips", btn => {
+      selectedOcean = btn.dataset.ocean;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("groupChips", btn => {
+      selectedGroup = btn.dataset.group;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("quizCountChips", btn => {
+      quizCountSetting = btn.dataset.qcount;
+      if (quizMode) startQuiz();
+    });
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      selectedOrigin = "all";
+      selectedOcean = "all";
+      selectedGroup = "all";
+      ["originChips", "oceanChips", "groupChips"].forEach(id => {
+        const chips = document.getElementById(id).querySelectorAll(".chip");
+        chips.forEach((c, idx) => c.classList.toggle("selected", idx === 0));
+      });
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      map.setView([20, 15], 2.3, { animate: true });
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+    });
+
+    // === YARIŞ (ÖZÜNÜ YOXLA) REJİMİ ===
+    const quizBtn = document.getElementById("quizBtn");
+    const quizBar = document.getElementById("quizBar");
+    const quizTargetEl = document.getElementById("quizTarget");
+    const quizHintEl = document.getElementById("quizHint");
+    const quizFeedbackEl = document.getElementById("quizFeedback");
+    const qRightEl = document.getElementById("qRight");
+    const qWrongEl = document.getElementById("qWrong");
+    const qLeftEl = document.getElementById("qLeft");
+    const qScoreEl = document.getElementById("qScore");
+    const qStreakEl = document.getElementById("qStreak");
+    const qTimerEl = document.getElementById("qTimer");
+    const hintBtn = document.getElementById("hintBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const restartQuizBtn = document.getElementById("restartQuizBtn");
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      elapsedSeconds = 0;
+      qTimerEl.textContent = "00:00";
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        qTimerEl.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startQuiz() {
+      const pool = getFilteredIslands();
+      if (pool.length === 0) {
+        alert("Seçilmiş filtrlərə uyğun ada yoxdur. Filtrləri sıfırlayın.");
+        return;
+      }
+      quizMode = true;
+      qRight = 0; qWrong = 0; qScore = 0; qStreak = 0;
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const limit = quizCountSetting === "all" ? shuffled.length : Math.min(Number(quizCountSetting), shuffled.length);
+      quizQueue = shuffled.slice(0, limit);
+
+      quizBtn.textContent = "Yarışı bitir";
+      quizBtn.classList.add("quiz-active");
+      quizBar.classList.add("open");
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+
+      hintBtn.style.display = "inline-block";
+      skipBtn.style.display = "inline-block";
+      restartQuizBtn.style.display = "none";
+
+      startTimer();
+      renderMarkers();
+      nextQuestion();
+    }
+
+    function stopQuiz() {
+      quizMode = false;
+      currentTarget = null;
+      stopTimer();
+      quizBtn.textContent = "Yarış (Özünü yoxla)";
+      quizBtn.classList.remove("quiz-active");
+      quizBar.classList.remove("open");
+      renderMarkers();
+    }
+
+    function updateQuizStats() {
+      qRightEl.textContent = qRight;
+      qWrongEl.textContent = qWrong;
+      qScoreEl.textContent = qScore;
+      qStreakEl.textContent = qStreak;
+    }
+
+    function nextQuestion() {
+      updateQuizStats();
+      quizHintEl.textContent = "";
+      quizFeedbackEl.textContent = "";
+
+      if (quizQueue.length === 0) {
+        currentTarget = null;
+        stopTimer();
+        qLeftEl.textContent = "0";
+        const total = qRight + qWrong;
+        const acc = total ? Math.round((qRight / total) * 100) : 0;
+        quizTargetEl.textContent = "Yarış bitdi!";
+        quizFeedbackEl.innerHTML = `<span class="ok">Xal: ${qScore} • Dəqiqlik: ${acc}% • Vaxt: ${formatTime(elapsedSeconds)}</span>`;
+        hintBtn.style.display = "none";
+        skipBtn.style.display = "none";
+        restartQuizBtn.style.display = "inline-block";
+        return;
+      }
+
+      currentTarget = quizQueue.shift();
+      quizTargetEl.textContent = currentTarget.name;
+      qLeftEl.textContent = quizQueue.length + 1;
+    }
+
+    function handleQuizClick(clickedIsl) {
+      if (!currentTarget) return;
+      if (clickedIsl.name === currentTarget.name) {
+        qRight++;
+        qStreak++;
+        const bonus = qStreak >= 3 ? 5 : 0;
+        qScore += 10 + bonus;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="ok">Düzdür! +${10 + bonus} xal${bonus ? " (Seriya bonusu!)" : ""}</span>`;
+        setTimeout(nextQuestion, 650);
+      } else {
+        qWrong++;
+        qStreak = 0;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="err">Səhvdir — bu ${clickedIsl.name}dır</span>`;
+      }
+    }
+
+    hintBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      const extra = currentTarget.note ? ` • ${currentTarget.note}` : "";
+      quizHintEl.textContent = `İpucu: ${currentTarget.ocean} • ${currentTarget.origin}${extra}`;
+    });
+
+    skipBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      qWrong++;
+      qStreak = 0;
+      updateQuizStats();
+      const target = currentTarget;
+      const entry = markerEntries.find(e => e.isl.name === target.name);
+      quizFeedbackEl.innerHTML = `<span class="err">Yeri göstərilir: ${target.name}</span>`;
+      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 4), { duration: 0.7 });
+      if (entry) {
+        setTimeout(() => entry.marker.openPopup(), 450);
+      }
+      currentTarget = null;
+      setTimeout(() => {
+        if (entry) entry.marker.closePopup();
+        if (quizMode) nextQuestion();
+      }, 1800);
+    });
+
+    restartQuizBtn.addEventListener("click", startQuiz);
+
+    quizBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      else startQuiz();
+    });
+
+    // İlk yükləmə
+    renderMarkers();
+  </script>
+</body>
+</html>

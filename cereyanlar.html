@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dünya Okean Cərəyanları — İnteraktiv Xəritə və Yarış</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #aadaff;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 6px 8px;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+      max-width: 96vw;
+    }
+    .btn {
+      border: none;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn.primary { background: #2563eb; color: #fff; }
+    .btn.active { background: #0f172a; color: #fff; }
+    .btn.quiz-active { background: #dc2626; color: #fff; }
+    .btn.sm { font-size: 12px; padding: 6px 10px; }
+
+    .panel {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      width: 365px;
+      max-width: 94vw;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      display: none;
+      max-height: 76vh;
+      overflow-y: auto;
+    }
+    .panel.open { display: block; }
+    .panel-section { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .panel-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.selected { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    .quiz-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      padding: 12px 15px;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 360px;
+      max-width: 94vw;
+      text-align: center;
+    }
+    .quiz-bar.open { display: flex; }
+    .quiz-top-meta { width: 100%; display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; }
+    .quiz-top-meta b { color: #f8fafc; }
+    .quiz-question { font-size: 16px; font-weight: 700; line-height: 1.35; }
+    .quiz-question span { color: #38bdf8; }
+    .quiz-hint-text { font-size: 12px; color: #fde047; min-height: 16px; }
+    .quiz-feedback { font-size: 13px; font-weight: 600; min-height: 18px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .quiz-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .qbtn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .qbtn.restart { background: #2563eb; border-color: #2563eb; }
+
+    .curr-label {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(15, 23, 42, 0.22);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .curr-label.warm { border-color: #dc2626; color: #991b1b; }
+    .curr-label.cold { border-color: #1e3a8a; color: #1e3a8a; }
+    .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before,
+    .leaflet-tooltip-left:before, .leaflet-tooltip-right:before { display: none; }
+
+    .leaflet-popup-content { margin: 10px 12px !important; }
+    .popup-card { min-width: 230px; max-width: 285px; }
+    .popup-title { font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 6px; text-align: center; }
+    .popup-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-bottom: 8px; }
+    .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #e2e8f0; color: #1e293b; }
+    .b-warm { background: #fee2e2; color: #991b1b; }
+    .b-cold { background: #dbeafe; color: #1e3a8a; }
+    .b-extra { background: #f3e8ff; color: #6b21a8; }
+
+    .info-box { font-size: 12px; line-height: 1.42; padding: 6px 8px; border-radius: 8px; margin-bottom: 5px; background: #f8fafc; border-left: 3px solid #2563eb; color: #1e293b; }
+    .info-box.dir-warm { background: #fef2f2; border-left-color: #dc2626; }
+    .info-box.dir-cold { background: #eff6ff; border-left-color: #1e3a8a; }
+    .info-box.note { background: #fffbeb; border-left-color: #d97706; }
+    .info-lbl { font-weight: 800; font-size: 10.5px; text-transform: uppercase; display: block; margin-bottom: 1px; color: #334155; }
+
+    .legend-badge {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.84);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-line { width: 14px; height: 3.5px; border-radius: 2px; display: inline-block; }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+
+  <div class="legend-badge">
+    <span id="countText">28 cərəyan</span>
+    <span class="leg-item"><span class="leg-line" style="background:#dc2626"></span>İsti</span>
+    <span class="leg-item"><span class="leg-line" style="background:#1e3a8a"></span>Soyuq</span>
+  </div>
+
+  <div class="top-bar">
+    <button id="toggleNamesBtn" class="btn primary">Adları gizlət</button>
+    <button id="quizBtn" class="btn">Yarış (Özünü yoxla)</button>
+    <button id="menuBtn" class="btn">Seçimlər</button>
+  </div>
+
+  <div id="optionsPanel" class="panel">
+    <div class="panel-section">
+      <div class="panel-title">Xəritə görünüşü</div>
+      <div class="chip-group" id="layerChips">
+        <button class="chip selected" data-layer="physical">Fiziki (Relyef)</button>
+        <button class="chip" data-layer="satellite">Peyk</button>
+        <button class="chip" data-layer="clean">Sadə (Adsız)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Cərəyanın tipi</div>
+      <div class="chip-group" id="typeChips">
+        <button class="chip selected" data-type="all">Hamısı</button>
+        <button class="chip" data-type="İ"><span class="dot" style="background:#dc2626"></span>İsti (İ)</button>
+        <button class="chip" data-type="S"><span class="dot" style="background:#1e3a8a"></span>Soyuq (S)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Okeana görə filtr</div>
+      <div class="chip-group" id="oceanChips">
+        <button class="chip selected" data-ocean="all">Hamısı</button>
+        <button class="chip" data-ocean="Sakit">Sakit</button>
+        <button class="chip" data-ocean="Hind">Hind</button>
+        <button class="chip" data-ocean="Atlantik">Atlantik</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Siyahı seçimi</div>
+      <div class="chip-group" id="srcChips">
+        <button class="chip selected" data-src="all">Hamısı (28)</button>
+        <button class="chip" data-src="core">Cədvəldəkilər (26)</button>
+        <button class="chip" data-src="extra">Əlavə (2)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Yarışda sual sayı</div>
+      <div class="chip-group" id="quizCountChips">
+        <button class="chip selected" data-qcount="10">10 sual</button>
+        <button class="chip" data-qcount="20">20 sual</button>
+        <button class="chip" data-qcount="all">Seçilənlərin hamısı</button>
+      </div>
+    </div>
+
+    <div class="panel-section" style="display:flex; gap:6px;">
+      <button id="resetFiltersBtn" class="btn sm" style="flex:1;">Filtrləri sıfırla</button>
+      <button id="resetViewBtn" class="btn sm" style="flex:1;">Dünyaya qayıt</button>
+    </div>
+  </div>
+
+  <div id="quizBar" class="quiz-bar">
+    <div class="quiz-top-meta">
+      <div>Xal: <b id="qScore">0</b> | Seriya: <b id="qStreak">0</b></div>
+      <div>Vaxt: <b id="qTimer">00:00</b></div>
+    </div>
+    <div class="quiz-question">Xəritədə tap: <span id="quizTarget"></span></div>
+    <div class="quiz-hint-text" id="quizHint"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div class="quiz-top-meta" style="justify-content:center; gap:14px;">
+      <div>Düz: <b id="qRight" style="color:#4ade80;">0</b></div>
+      <div>Səhv: <b id="qWrong" style="color:#f87171;">0</b></div>
+      <div>Qalan: <b id="qLeft">0</b></div>
+    </div>
+    <div class="quiz-actions">
+      <button class="qbtn" id="hintBtn">İpucu</button>
+      <button class="qbtn" id="skipBtn">Göstər və keç</button>
+      <button class="qbtn restart" id="restartQuizBtn" style="display:none;">Yenidən başla</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const CURRENTS = [
+      // === SAKİT OKEAN ===
+      { name: "Alyaska", dirCode: "Sm", dirText: "Cənubdan şimala", type: "İ", ocean: "Sakit", src: "core", note: "Şimali Amerikanın qərb sahilini isidir.", arrows: [[[46.5,-138.0],[52.5,-145.5],[58.0,-153.5]]] },
+      { name: "Kurosio", dirCode: "Sm", dirText: "Cənubdan şimala (Yaponiya sahili)", type: "İ", ocean: "Sakit", src: "core", note: "Sakit okeanın güclü isti cərəyanı.", arrows: [[[22.5,124.5],[29.5,133.5],[37.5,144.5]]] },
+      { name: "Şm. Sakit Okean", dirCode: "Şq", dirText: "Qərbdən şərqə (Sakit okeanın mərkəzi)", type: "İ", ocean: "Sakit", src: "core", note: "Yalnız Sakit okeanın şimal-orta hissəsində göstərilib.", labelAllArrows: true, arrows: [[[41.5,156.0],[43.5,172.0]], [[45.0,-172.0],[47.0,-152.0]]] },
+      { name: "Şimali Passat", dirCode: "Q", dirText: "Şərqdən qərbə (Sakit okeanın ortası)", type: "İ", ocean: "Sakit", src: "core", note: "Yalnız Sakit okean daxilində şərqdən qərbə axır.", labelAllArrows: true, arrows: [[[14.8,172.0],[15.2,144.0]], [[15.0,-122.0],[14.8,-154.0]]] },
+      { name: "Cənubi Passat", dirCode: "Q", dirText: "Şərqdən qərbə (Sakit okeanın ortası)", type: "İ", ocean: "Sakit", src: "core", note: "Yalnız Sakit okean daxilində şərqdən qərbə axır.", labelAllArrows: true, arrows: [[[-6.5,175.0],[-7.5,156.5]], [[-5.5,-105.0],[-6.2,-142.0]]] },
+      { name: "Passatlararası", dirCode: "Şq", dirText: "Qərbdən şərqə (ekvatorial Sakit okean)", type: "İ", ocean: "Sakit", src: "core", note: "Passatlar arasında əks istiqamətdə axır.", labelAllArrows: true, arrows: [[[6.0,148.0],[6.2,174.0]], [[6.6,-166.0],[7.2,-106.0]]] },
+      { name: "Kaliforniya", dirCode: "C", dirText: "Şimaldan cənuba", type: "S", ocean: "Sakit", src: "core", note: "Sahildə quraqlıq və duman yaradır.", arrows: [[[43.5,-127.0],[34.5,-122.0],[26.0,-115.5]]] },
+      { name: "Şərqi Avstraliya", dirCode: "C", dirText: "Şimaldan cənuba", type: "İ", ocean: "Sakit", src: "core", note: "Avstraliyanın şərq sahili boyunca axır.", arrows: [[[-19.0,153.5],[-27.5,155.0],[-36.0,152.5]]] },
+      { name: "Peru (Humboldt)", dirCode: "Sm", dirText: "Cənubdan şimala", type: "S", ocean: "Sakit", src: "core", note: "Atakama səhrasının yaranmasında rol oynayır.", arrows: [[[-37.0,-76.5],[-22.5,-75.0],[-8.0,-82.0]]] },
+      { name: "Qərb küləkləri", dirCode: "Şq", dirText: "Sağa doğru (qərbdən şərqə)", type: "S", ocean: "Sakit", src: "core", note: "Düz xətt boyunca sağa (şərqə) doğru axan cərəyan.", straightArrowAtEnd: true, arrows: [[[-58.5,-165.0],[-58.5,148.0]]] },
+      { name: "Oyasio (Kuril)", dirCode: "C", dirText: "Şimaldan cənuba", type: "S", ocean: "Sakit", src: "extra", note: "Əlavə: Kamçatka–Yaponiya sahilində soyuq cərəyan.", arrows: [[[53.5,163.5],[45.5,153.0],[39.0,144.5]]] },
+
+      // === HİND OKEAN ===
+      { name: "İynə burnu", dirCode: "C", dirText: "Şimaldan cənuba", type: "İ", ocean: "Hind", src: "core", note: "Afrikanın cənub-şərqində isti cərəyan.", arrows: [[[-26.5,36.5],[-33.0,31.5],[-38.0,22.0]]] },
+      { name: "Mozambik", dirCode: "C", dirText: "Şimaldan cənuba", type: "İ", ocean: "Hind", src: "core", note: "Mozambik boğazından axır.", arrows: [[[-13.0,42.5],[-20.5,39.5],[-27.5,35.0]]] },
+      { name: "Somali", dirCode: "Sm", dirText: "Cənubdan şimala", type: "S", ocean: "Hind", src: "core", note: "Cədvəldə soyuq (S) kimi qeyd olunub.", arrows: [[[-3.5,45.5],[4.5,50.5],[11.0,54.0]]] },
+      { name: "Musson", dirCode: "C", dirText: "Şimaldan cənuba / mövsümi şərqə", type: "İ", ocean: "Hind", src: "core", note: "Hind okeanının şimalında mövsümi axın.", arrows: [[[8.5,64.0],[6.5,79.0],[4.5,93.0]]] },
+      { name: "Qərbi Avstraliya", dirCode: "Sm", dirText: "Cənubdan şimala", type: "S", ocean: "Hind", src: "core", note: "Qərbi Avstraliyanın quraq sahilinə soyuq su gətirir.", arrows: [[[-34.0,111.5],[-26.5,111.0],[-19.5,114.0]]] },
+
+      // === ATLANTİK OKEAN ===
+      { name: "Labrador", dirCode: "C", dirText: "Şimaldan cənuba", type: "S", ocean: "Atlantik", src: "core", note: "Kanada sahili boyunca soyuq su daşıyır.", arrows: [[[62.5,-58.5],[53.0,-54.5],[45.0,-53.5]]] },
+      { name: "Şm. Atlantik", dirCode: "Şq", dirText: "Qərbdən şərqə", type: "İ", ocean: "Atlantik", src: "core", note: "Qolfstrimin davamıdır; Avropanı isidir.", arrows: [[[43.5,-43.0],[53.5,-21.0],[64.5,3.0]]] },
+      { name: "Qolfstrim", dirCode: "Sm", dirText: "Cənubdan şimala", type: "İ", ocean: "Atlantik", src: "core", note: "ABŞ-ın şərq sahili boyunca axır.", arrows: [[[26.0,-79.5],[34.5,-75.0],[42.0,-53.0]]] },
+      { name: "Antil", dirCode: "Sm", dirText: "Cənubdan şimala", type: "İ", ocean: "Atlantik", src: "core", note: "Antil adalarının şərqindən Qolfstrimə qoşulur.", arrows: [[[15.5,-58.5],[22.5,-66.5],[29.5,-75.5]]] },
+      { name: "Bengel", dirCode: "Sm", dirText: "Cənubdan şimala", type: "S", ocean: "Atlantik", src: "core", note: "Namib səhrasının yaranmasında rol oynayır.", arrows: [[[-33.0,14.5],[-22.5,11.0],[-13.0,9.5]]] },
+      { name: "Kanar", dirCode: "C", dirText: "Şimaldan cənuba", type: "S", ocean: "Atlantik", src: "core", note: "Şimal-Qərbi Afrika sahili boyunca axır.", arrows: [[[35.0,-12.5],[25.5,-17.0],[16.5,-20.0]]] },
+      { name: "Qviana", dirCode: "Sm", dirText: "Cənubdan şimal-qərbə", type: "İ", ocean: "Atlantik", src: "core", note: "Cənubi Amerikanın şimal-şərq sahilində axır.", arrows: [[[2.0,-47.0],[7.5,-56.5],[12.0,-65.5]]] },
+      { name: "Qvineya", dirCode: "C", dirText: "Qərbdən şərqə", type: "İ", ocean: "Atlantik", src: "core", note: "Qvineya körfəzində isti cərəyan.", arrows: [[[4.5,-14.5],[4.0,-4.0],[3.2,7.5]]] },
+      { name: "Braziliya", dirCode: "C", dirText: "Şimaldan cənuba", type: "İ", ocean: "Atlantik", src: "core", note: "Cənubi Amerikanın şərq sahilində axır.", arrows: [[[-9.0,-32.5],[-21.5,-39.5],[-33.5,-50.5]]] },
+      { name: "Folklend", dirCode: "Sm", dirText: "Cənubdan şimala", type: "S", ocean: "Atlantik", src: "core", note: "Patuqoniya sahilini soyudur.", arrows: [[[-53.0,-63.0],[-44.5,-60.5],[-36.5,-55.5]]] },
+      { name: "Anqola", dirCode: "C", dirText: "Şimaldan cənuba (cədvəl)", type: "İ", ocean: "Atlantik", src: "core", note: "Cədvəlinizdə isti (İ) kimi qeyd olunub.", arrows: [[[-5.0,8.5],[-9.5,10.5],[-13.5,11.5]]] },
+      { name: "Şərqi Qrenlandiya", dirCode: "C", dirText: "Şimaldan cənuba", type: "S", ocean: "Atlantik", src: "extra", note: "Əlavə: Qrenlandiya sahili boyunca soyuq axın.", arrows: [[[77.5,-12.5],[69.0,-23.5],[61.5,-40.0]]] }
+    ];
+
+    const WARM_COLOR = "#dc2626";
+    const COLD_COLOR = "#1e3a8a";
+
+    const map = L.map("map", {
+      center: [12, 12],
+      zoom: 2.1,
+      minZoom: 2,
+      maxZoom: 10,
+      zoomControl: false,
+      worldCopyJump: false,
+      maxBounds: [[-85, -180], [85, 180]],
+      maxBoundsViscosity: 1.0
+    });
+
+    const layers = {
+      physical: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 8, maxZoom: 10, attribution: "Esri", noWrap: true
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 10, maxZoom: 10, attribution: "Esri", noWrap: true
+      }),
+      clean: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png", {
+        maxNativeZoom: 10, maxZoom: 10, attribution: "CARTO", noWrap: true
+      })
+    };
+
+    let activeLayer = layers.physical.addTo(map);
+    const currGroup = L.layerGroup().addTo(map);
+
+    let namesVisible = true;
+    let selectedType = "all";
+    let selectedOcean = "all";
+    let selectedSrc = "all";
+    let quizCountSetting = "10";
+
+    let quizMode = false;
+    let quizQueue = [];
+    let currentTarget = null;
+    let qRight = 0, qWrong = 0, qScore = 0, qStreak = 0;
+    let entries = [];
+    let activeHighlight = null;
+
+    function getFiltered() {
+      return CURRENTS.filter(c => {
+        if (selectedType !== "all" && c.type !== selectedType) return false;
+        if (selectedOcean !== "all" && c.ocean !== selectedOcean) return false;
+        if (selectedSrc !== "all" && c.src !== selectedSrc) return false;
+        return true;
+      });
+    }
+
+    function getColor(c) {
+      return c.type === "İ" ? WARM_COLOR : COLD_COLOR;
+    }
+
+    function computeAngle(p1, p2) {
+      const dy = p2[0] - p1[0];
+      const dx = (p2[1] - p1[1]) * Math.cos((p1[0] * Math.PI) / 180);
+      return (Math.atan2(-dy, dx) * 180) / Math.PI;
+    }
+
+    function createArrowIcon(angleDeg, color) {
+      const size = 22;
+      return L.divIcon({
+        className: "",
+        html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="transform:rotate(${angleDeg}deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,0.65));">
+          <polygon points="2,3 22,12 2,21 7.5,12" fill="${color}" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2]
+      });
+    }
+
+    function buildPopupHtml(c) {
+      const isWarm = c.type === "İ";
+      return `
+        <div class="popup-card">
+          <div class="popup-title">${c.name} cərəyanı</div>
+          <div class="popup-badges">
+            <span class="badge ${isWarm ? "b-warm" : "b-cold"}">${isWarm ? "İsti cərəyan (İ)" : "Soyuq cərəyan (S)"}</span>
+            <span class="badge">${c.ocean} okean</span>
+            ${c.src === "extra" ? `<span class="badge b-extra">Əlavə</span>` : ""}
+          </div>
+          <div class="info-box ${isWarm ? "dir-warm" : "dir-cold"}">
+            <span class="info-lbl">Getdiyi istiqamət</span>
+            <b>${c.dirCode}</b> — ${c.dirText}
+          </div>
+          ${c.note ? `<div class="info-box note"><span class="info-lbl">Qeyd</span>${c.note}</div>` : ""}
+        </div>
+      `;
+    }
+
+    function clearHighlight() {
+      if (activeHighlight) {
+        activeHighlight.lines.forEach(l => l.setStyle({ color: getColor(activeHighlight.c), weight: 3.6 }));
+        activeHighlight = null;
+      }
+    }
+
+    function highlightCurrent(entry, color = "#facc15") {
+      clearHighlight();
+      entry.halos.forEach(l => { l.setStyle({ color: "#0f172a", weight: 8, opacity: 0.75 }); l.bringToFront(); });
+      entry.lines.forEach(l => { l.setStyle({ color, weight: 5.5 }); l.bringToFront(); });
+      entry.hits.forEach(l => l.bringToFront());
+      activeHighlight = entry;
+    }
+
+    function renderCurrents() {
+      currGroup.clearLayers();
+      entries = [];
+      activeHighlight = null;
+
+      const list = getFiltered();
+      document.getElementById("countText").textContent = `${list.length} cərəyan`;
+
+      list.forEach(c => {
+        const color = getColor(c);
+        const halos = [], lines = [], hits = [];
+        let primaryMid = null;
+        let bounds = L.latLngBounds([]);
+
+        c.arrows.forEach(pts => {
+          const halo = L.polyline(pts, { color: "#ffffff", weight: 6.5, opacity: 0.75, interactive: false }).addTo(currGroup);
+          const line = L.polyline(pts, { color, weight: 3.6, opacity: 0.96, interactive: false }).addTo(currGroup);
+          const hit = L.polyline(pts, { color: "#000000", weight: 22, opacity: 0, interactive: true }).addTo(currGroup);
+
+          const pPrev = pts[pts.length - 2];
+          const pEnd = pts[pts.length - 1];
+          const angle = c.straightArrowAtEnd ? 0 : computeAngle(pPrev, pEnd);
+          L.marker(pEnd, { icon: createArrowIcon(angle, color), interactive: false }).addTo(currGroup);
+
+          const mid = [
+            (pts[0][0] + pEnd[0]) / 2,
+            (pts[0][1] + pEnd[1]) / 2
+          ];
+          if (!primaryMid) primaryMid = mid;
+
+          if (namesVisible && !quizMode && (c.labelAllArrows || !primaryMid || mid === primaryMid)) {
+            if (c.labelAllArrows || mid === primaryMid) {
+              const lbl = L.marker(mid, { interactive: false, icon: L.divIcon({ className: "", iconSize: [0, 0] }) }).addTo(currGroup);
+              lbl.bindTooltip(c.name, { permanent: true, direction: "center", className: `curr-label ${c.type === "İ" ? "warm" : "cold"}` });
+            }
+          }
+
+          halos.push(halo);
+          lines.push(line);
+          hits.push(hit);
+          bounds.extend(line.getBounds());
+        });
+
+        const entry = { c, halos, lines, hits, midPt: primaryMid, bounds };
+
+        hits.forEach(hit => {
+          hit.on("click", (e) => {
+            L.DomEvent.stopPropagation(e);
+            if (quizMode && currentTarget) {
+              handleQuizClick(entry);
+            } else {
+              highlightCurrent(entry, "#facc15");
+              L.popup({ maxWidth: 295 }).setLatLng(e.latlng).setContent(buildPopupHtml(c)).openOn(map);
+            }
+          });
+        });
+
+        entries.push(entry);
+      });
+    }
+
+    map.on("popupclose", () => { if (!quizMode) clearHighlight(); });
+
+    const toggleNamesBtn = document.getElementById("toggleNamesBtn");
+    toggleNamesBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      namesVisible = !namesVisible;
+      toggleNamesBtn.textContent = namesVisible ? "Adları gizlət" : "Adları göstər";
+      toggleNamesBtn.classList.toggle("primary", namesVisible);
+      toggleNamesBtn.classList.toggle("active", !namesVisible);
+      renderCurrents();
+    });
+
+    const menuBtn = document.getElementById("menuBtn");
+    const optionsPanel = document.getElementById("optionsPanel");
+    menuBtn.addEventListener("click", () => {
+      optionsPanel.classList.toggle("open");
+      menuBtn.classList.toggle("active", optionsPanel.classList.contains("open"));
+    });
+
+    map.on("click", () => {
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+    });
+
+    function setupChips(id, cb) {
+      const el = document.getElementById(id);
+      el.querySelectorAll(".chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          el.querySelectorAll(".chip").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          cb(btn);
+        });
+      });
+    }
+
+    setupChips("layerChips", btn => { map.removeLayer(activeLayer); activeLayer = layers[btn.dataset.layer].addTo(map); });
+    setupChips("typeChips", btn => { selectedType = btn.dataset.type; quizMode ? startQuiz() : renderCurrents(); });
+    setupChips("oceanChips", btn => { selectedOcean = btn.dataset.ocean; quizMode ? startQuiz() : renderCurrents(); });
+    setupChips("srcChips", btn => { selectedSrc = btn.dataset.src; quizMode ? startQuiz() : renderCurrents(); });
+    setupChips("quizCountChips", btn => { quizCountSetting = btn.dataset.qcount; if (quizMode) startQuiz(); });
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      selectedType = "all"; selectedOcean = "all"; selectedSrc = "all";
+      ["typeChips", "oceanChips", "srcChips"].forEach(id => {
+        document.getElementById(id).querySelectorAll(".chip").forEach((c, i) => c.classList.toggle("selected", i === 0));
+      });
+      quizMode ? startQuiz() : renderCurrents();
+    });
+
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      map.setView([12, 12], 2.1, { animate: true });
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+    });
+
+    // === YARIŞ ===
+    const quizBtn = document.getElementById("quizBtn");
+    const quizBar = document.getElementById("quizBar");
+    const quizTargetEl = document.getElementById("quizTarget");
+    const quizHintEl = document.getElementById("quizHint");
+    const quizFeedbackEl = document.getElementById("quizFeedback");
+    const qRightEl = document.getElementById("qRight");
+    const qWrongEl = document.getElementById("qWrong");
+    const qLeftEl = document.getElementById("qLeft");
+    const qScoreEl = document.getElementById("qScore");
+    const qStreakEl = document.getElementById("qStreak");
+    const qTimerEl = document.getElementById("qTimer");
+    const hintBtn = document.getElementById("hintBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const restartQuizBtn = document.getElementById("restartQuizBtn");
+
+    let quizTimer = null, elapsed = 0;
+    function fmt(sec) {
+      return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    }
+    function startTimer() {
+      clearInterval(quizTimer);
+      elapsed = 0;
+      qTimerEl.textContent = "00:00";
+      quizTimer = setInterval(() => { elapsed++; qTimerEl.textContent = fmt(elapsed); }, 1000);
+    }
+
+    function startQuiz() {
+      const pool = getFiltered();
+      if (!pool.length) return alert("Seçilmiş filtrlərə uyğun cərəyan yoxdur.");
+      map.closePopup();
+      quizMode = true;
+      qRight = qWrong = qScore = qStreak = 0;
+      const sh = [...pool].sort(() => Math.random() - 0.5);
+      const lim = quizCountSetting === "all" ? sh.length : Math.min(Number(quizCountSetting), sh.length);
+      quizQueue = sh.slice(0, lim);
+
+      quizBtn.textContent = "Yarışı bitir";
+      quizBtn.classList.add("quiz-active");
+      quizBar.classList.add("open");
+      optionsPanel.classList.remove("open");
+      hintBtn.style.display = skipBtn.style.display = "inline-block";
+      restartQuizBtn.style.display = "none";
+
+      startTimer();
+      renderCurrents();
+      nextQuestion();
+    }
+
+    function stopQuiz() {
+      quizMode = false;
+      currentTarget = null;
+      clearInterval(quizTimer);
+      map.closePopup();
+      clearHighlight();
+      quizBtn.textContent = "Yarış (Özünü yoxla)";
+      quizBtn.classList.remove("quiz-active");
+      quizBar.classList.remove("open");
+      renderCurrents();
+    }
+
+    function updateStats() {
+      qRightEl.textContent = qRight; qWrongEl.textContent = qWrong;
+      qScoreEl.textContent = qScore; qStreakEl.textContent = qStreak;
+    }
+
+    function nextQuestion() {
+      clearHighlight();
+      updateStats();
+      quizHintEl.textContent = quizFeedbackEl.textContent = "";
+      if (!quizQueue.length) {
+        currentTarget = null;
+        clearInterval(quizTimer);
+        qLeftEl.textContent = "0";
+        const tot = qRight + qWrong;
+        const acc = tot ? Math.round((qRight / tot) * 100) : 0;
+        quizTargetEl.textContent = "Yarış bitdi!";
+        quizFeedbackEl.innerHTML = `<span class="ok">Xal: ${qScore} • Dəqiqlik: ${acc}% • Vaxt: ${fmt(elapsed)}</span>`;
+        hintBtn.style.display = skipBtn.style.display = "none";
+        restartQuizBtn.style.display = "inline-block";
+        return;
+      }
+      currentTarget = quizQueue.shift();
+      quizTargetEl.textContent = currentTarget.name + " cərəyanı";
+      qLeftEl.textContent = quizQueue.length + 1;
+    }
+
+    function handleQuizClick(entry) {
+      if (!currentTarget) return;
+      if (entry.c.name === currentTarget.name) {
+        qRight++; qStreak++;
+        const bonus = qStreak >= 3 ? 5 : 0;
+        qScore += 10 + bonus;
+        updateStats();
+        highlightCurrent(entry, "#22c55e");
+        quizFeedbackEl.innerHTML = `<span class="ok">Düzdür! ${entry.c.name} (+${10 + bonus} xal)</span>`;
+        currentTarget = null;
+        setTimeout(() => { if (quizMode) nextQuestion(); }, 750);
+      } else {
+        qWrong++; qStreak = 0;
+        updateStats();
+        highlightCurrent(entry, "#ef4444");
+        quizFeedbackEl.innerHTML = `<span class="err">Səhvdir — bu ${entry.c.name} cərəyanıdır</span>`;
+      }
+    }
+
+    hintBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      quizHintEl.textContent = `İpucu: ${currentTarget.ocean} okeanı • ${currentTarget.type === "İ" ? "İsti" : "Soyuq"} • ${currentTarget.dirCode}`;
+    });
+
+    skipBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      qWrong++; qStreak = 0;
+      updateStats();
+      const target = currentTarget;
+      const entry = entries.find(e => e.c.name === target.name);
+      quizFeedbackEl.innerHTML = `<span class="err">Yeri göstərilir: ${target.name}</span>`;
+      currentTarget = null;
+      if (entry) {
+        highlightCurrent(entry, "#facc15");
+        if (entry.bounds && entry.bounds.isValid()) map.fitBounds(entry.bounds, { padding: [65, 65], maxZoom: 4.5 });
+        setTimeout(() => L.popup({ maxWidth: 295 }).setLatLng(entry.midPt).setContent(buildPopupHtml(target)).openOn(map), 350);
+      }
+      setTimeout(() => { map.closePopup(); if (quizMode) nextQuestion(); }, 2400);
+    });
+
+    restartQuizBtn.addEventListener("click", startQuiz);
+    quizBtn.addEventListener("click", () => quizMode ? stopQuiz() : startQuiz());
+
+    renderCurrents();
+  </script>
+</body>
+</html>

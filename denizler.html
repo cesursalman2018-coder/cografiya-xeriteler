@@ -1,0 +1,2635 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Dünya Dənizləri — İnteraktiv Xəritə</title>
+
+  <style>
+    /* =========================================================================
+       1. RƏNG DƏYİŞƏNLƏRİ VƏ TEMALAR (FİZİKİ / KONTUR / TÜND)
+       ========================================================================= */
+    :root {
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+      /* Dəniz növlərinin yüksək kontrastlı rəngləri */
+      --c-daxili: #f43f5e;       /* Qırmızı-mərcan */
+      --c-kenar: #0891b2;        /* Mavi-firuzəyi */
+      --c-adalararasi: #9333ea;  /* Bənövşəyi */
+      --c-gold: #f59e0b;         /* Qızılı vurğu */
+      --c-uniform: #2563eb;      /* Çətin rejim tək rəng */
+
+      /* Şüşə (glassmorphism) interfeys */
+      --ui-bg: rgba(255, 255, 255, 0.90);
+      --ui-bg-solid: #ffffff;
+      --ui-border: rgba(15, 23, 42, 0.10);
+      --ui-text: #0f172a;
+      --ui-muted: #475569;
+      --ui-chip: rgba(15, 23, 42, 0.06);
+      --ui-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.55) inset;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --emerald: #059669;
+
+      /* Təhlükəsiz sahələr (iPhone çərtiyi / alt xətt) */
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    body.theme-fiziki {
+      --bg-outer: #285d87;
+      --ocean-top: #75b7db;
+      --ocean-mid: #5395c2;
+      --ocean-bot: #32709d;
+      --land-fill: #e2ebd4;
+      --land-stroke: #7a936f;
+      --country-stroke: rgba(96, 120, 86, 0.40);
+      --grat-stroke: rgba(255, 255, 255, 0.22);
+      --grat-special: rgba(255, 255, 255, 0.42);
+      --globe-stroke: rgba(255, 255, 255, 0.42);
+      --label-bg: rgba(255, 255, 255, 0.93);
+      --label-text: #0f172a;
+      --label-border: rgba(15, 23, 42, 0.18);
+    }
+
+    body.theme-kontur {
+      --bg-outer: #cde6f7;
+      --ocean-top: #e7f4fe;
+      --ocean-mid: #d9eefc;
+      --ocean-bot: #cbe6fa;
+      --land-fill: #ffffff;
+      --land-stroke: #475569;
+      --country-stroke: rgba(100, 116, 139, 0.36);
+      --grat-stroke: rgba(51, 65, 85, 0.14);
+      --grat-special: rgba(51, 65, 85, 0.30);
+      --globe-stroke: rgba(71, 85, 105, 0.42);
+      --label-bg: rgba(255, 255, 255, 0.96);
+      --label-text: #0f172a;
+      --label-border: rgba(15, 23, 42, 0.22);
+    }
+
+    body.theme-tund {
+      --bg-outer: #07111f;
+      --ocean-top: #10243e;
+      --ocean-mid: #0c1b31;
+      --ocean-bot: #081324;
+      --land-fill: #1e293b;
+      --land-stroke: #475569;
+      --country-stroke: rgba(148, 163, 184, 0.22);
+      --grat-stroke: rgba(148, 163, 184, 0.13);
+      --grat-special: rgba(148, 163, 184, 0.28);
+      --globe-stroke: rgba(148, 163, 184, 0.34);
+      --label-bg: rgba(15, 23, 42, 0.90);
+      --label-text: #f8fafc;
+      --label-border: rgba(255, 255, 255, 0.22);
+
+      --c-daxili: #fb7185;
+      --c-kenar: #22d3ee;
+      --c-adalararasi: #c084fc;
+      --c-uniform: #38bdf8;
+
+      --ui-bg: rgba(15, 23, 42, 0.90);
+      --ui-bg-solid: #0f172a;
+      --ui-border: rgba(148, 163, 184, 0.22);
+      --ui-text: #f1f5f9;
+      --ui-muted: #94a3b8;
+      --ui-chip: rgba(148, 163, 184, 0.14);
+      --ui-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(148, 163, 184, 0.18) inset;
+    }
+
+    /* =========================================================================
+       2. TAM EKRAN VƏ SENSOR OPTİMALLAŞDIRMASI (100vw x 100dvh)
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: var(--font);
+      background-color: var(--bg-outer);
+      color: var(--ui-text);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    #mapStage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      background: radial-gradient(ellipse at 50% 48%, var(--ocean-mid) 0%, var(--bg-outer) 100%);
+      cursor: grab;
+    }
+
+    #mapStage.is-grabbing {
+      cursor: grabbing;
+    }
+
+    #mapSvg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* =========================================================================
+       3. XƏRİTƏ QATLARI (OKEAN, TOR, MATERİKLƏR, MARKERLƏR)
+       ========================================================================= */
+    .globe-ocean {
+      fill: url(#oceanGrad);
+      stroke: var(--globe-stroke);
+      stroke-width: 1.4;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .grat-line {
+      fill: none;
+      stroke: var(--grat-stroke);
+      stroke-width: 0.7;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .grat-special {
+      fill: none;
+      stroke: var(--grat-special);
+      stroke-width: 0.95;
+      stroke-dasharray: 5 4;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .land-path {
+      fill: var(--land-fill);
+      stroke: var(--land-stroke);
+      stroke-width: 0.9;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+      transition: fill 0.25s ease, stroke 0.25s ease;
+    }
+
+    .borders-path {
+      fill: none;
+      stroke: var(--country-stroke);
+      stroke-width: 0.55;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    /* Dəniz işarələri */
+    .sea-marker {
+      cursor: pointer;
+    }
+
+    .sea-hit {
+      fill: transparent;
+      pointer-events: all;
+    }
+
+    .sea-dot {
+      stroke: #ffffff;
+      stroke-width: 2.1;
+      filter: drop-shadow(0 2px 3.5px rgba(15, 23, 42, 0.45));
+      transition: r 0.14s ease, fill 0.18s ease, stroke-width 0.14s ease, opacity 0.18s ease;
+    }
+
+    .sea-gold-core {
+      fill: #fde047;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    body.uniform-color .sea-dot {
+      fill: var(--c-uniform) !important;
+    }
+
+    body.uniform-color .sea-gold-core {
+      opacity: 0;
+    }
+
+    .sea-marker.is-selected .sea-dot {
+      r: 8.4;
+      stroke-width: 2.8;
+    }
+
+    /* Quiz rejimində rəng reaksiyaları */
+    .sea-marker.quiz-done .sea-dot {
+      fill: #16a34a !important;
+      opacity: 0.65;
+    }
+    .sea-marker.quiz-done .sea-gold-core {
+      opacity: 0;
+    }
+
+    .sea-marker.quiz-ok .sea-dot {
+      fill: #22c55e !important;
+      r: 9.2;
+      stroke: #ffffff;
+      stroke-width: 3;
+    }
+
+    .sea-marker.quiz-err .sea-dot {
+      fill: #dc2626 !important;
+      r: 9.2;
+      stroke: #fecaca;
+      stroke-width: 3;
+    }
+
+    /* Aktiv və ya ipucu zamanı nəbz halqası */
+    .sea-ring {
+      fill: none;
+      stroke: var(--c-gold);
+      stroke-width: 2.6;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sea-marker.is-pulsing .sea-ring,
+    .sea-marker.is-selected .sea-ring {
+      animation: markerPulse 1.3s ease-out infinite;
+    }
+
+    .sea-marker.is-selected .sea-ring {
+      stroke: #ffffff;
+    }
+
+    @keyframes markerPulse {
+      0% { r: 7; opacity: 0.95; stroke-width: 2.8; }
+      100% { r: 24; opacity: 0; stroke-width: 1; }
+    }
+
+    /* SVG ad etiketləri */
+    .sea-label {
+      pointer-events: none;
+    }
+
+    .sea-label-bg {
+      fill: var(--label-bg);
+      stroke: var(--label-border);
+      stroke-width: 0.85;
+      filter: drop-shadow(0 1.5px 3px rgba(15, 23, 42, 0.22));
+    }
+
+    .sea-label-txt {
+      fill: var(--label-text);
+      font-family: var(--font);
+      font-size: 10.5px;
+      font-weight: 600;
+      dominant-baseline: central;
+    }
+
+    body.labels-hidden .sea-label,
+    body.quiz-active .sea-label {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       4. ÜZƏN ŞƏFFAF İDARƏETMƏ ZOLAĞI (360px+ MOBİL ÜÇÜN TƏK SƏTİRDƏ YIĞCAM)
+       ========================================================================= */
+    .glass {
+      background: var(--ui-bg);
+      border: 1px solid var(--ui-border);
+      color: var(--ui-text);
+      box-shadow: var(--ui-shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    #topBar {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: max-content;
+      max-width: calc(100vw - 16px);
+      pointer-events: none;
+    }
+
+    .top-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .top-btn:active {
+      transform: scale(0.95);
+    }
+
+    .top-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .top-btn.is-active-blue {
+      background: var(--accent) !important;
+      border-color: var(--accent-dark) !important;
+      color: #ffffff !important;
+    }
+
+    .top-btn.is-active-green {
+      background: var(--emerald) !important;
+      border-color: #047857 !important;
+      color: #ffffff !important;
+    }
+
+    .filter-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: none;
+    }
+
+    .filter-dot.show {
+      display: inline-block;
+    }
+
+    /* Kiçik ekranlar (360px - 420px): 3 düymə tək sətirdə sıxlaşmadan yerləşir */
+    @media (max-width: 430px) {
+      #topBar {
+        gap: 5px;
+      }
+      .top-btn {
+        height: 38px;
+        padding: 0 10px;
+        font-size: 12px;
+        gap: 5px;
+      }
+      .top-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+    }
+
+    /* =========================================================================
+       5. ÖZÜNÜ YOXLA (SINAQ) BANNERİ
+       ========================================================================= */
+    #quizBar {
+      position: fixed;
+      top: calc(58px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(410px, calc(100vw - 20px));
+      border-radius: 18px;
+      padding: 12px 14px;
+      display: none;
+    }
+
+    #quizBar.show {
+      display: block;
+    }
+
+    .quiz-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .quiz-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--emerald);
+    }
+
+    .quiz-tag i {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #10b981;
+      display: inline-block;
+    }
+
+    .quiz-stats {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ui-chip);
+      color: var(--ui-muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .quiz-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quiz-prompt-label {
+      font-size: 11px;
+      color: var(--ui-muted);
+      font-weight: 500;
+    }
+
+    .quiz-target {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-top: 1px;
+    }
+
+    .quiz-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      color: var(--ui-text);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .mini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .mini-btn.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #b45309;
+    }
+
+    body.theme-tund .mini-btn.amber {
+      color: #fbbf24;
+    }
+
+    .quiz-feedback {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 650;
+      display: none;
+    }
+
+    .quiz-feedback.show {
+      display: block;
+    }
+
+    .quiz-feedback.ok {
+      background: rgba(16, 185, 129, 0.16);
+      color: #047857;
+    }
+    body.theme-tund .quiz-feedback.ok { color: #34d399; }
+
+    .quiz-feedback.err {
+      background: rgba(239, 68, 68, 0.15);
+      color: #dc2626;
+    }
+    body.theme-tund .quiz-feedback.err { color: #f87171; }
+
+    .quiz-feedback.info {
+      background: rgba(245, 158, 11, 0.16);
+      color: #b45309;
+    }
+    body.theme-tund .quiz-feedback.info { color: #fbbf24; }
+
+    .quiz-finish {
+      text-align: center;
+      padding: 4px 0 2px;
+      display: none;
+    }
+
+    .quiz-finish.show {
+      display: block;
+    }
+
+    /* =========================================================================
+       6. DƏNİZ MƏLUMAT KARTI (AŞAĞIDA ŞIK ÜZƏN KART)
+       ========================================================================= */
+    #seaCard {
+      position: fixed;
+      bottom: calc(14px + var(--safe-bottom));
+      left: 50%;
+      transform: translate(-50%, 16px) scale(0.97);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      width: min(340px, calc(100vw - 24px));
+      border-radius: 18px;
+      padding: 13px 15px;
+      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #seaCard.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .close-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: none;
+      background: var(--ui-chip);
+      color: var(--ui-muted);
+      font-size: 18px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 9px;
+    }
+
+    .type-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .type-pill i {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .ocean-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ui-muted);
+    }
+
+    .card-sub {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid var(--ui-border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ui-muted);
+      display: none;
+    }
+
+    .card-sub.show {
+      display: block;
+    }
+
+    /* =========================================================================
+       7. İLK AÇILIŞ İPUCU (3.5 SANİYƏ) VƏ TOAST BİLDİRİŞİ
+       ========================================================================= */
+    #gestureHint {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      pointer-events: none;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.80);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      opacity: 1;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    #gestureHint.hide {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+
+    #toast {
+      position: fixed;
+      bottom: calc(68px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      pointer-events: none;
+      padding: 9px 15px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+
+    /* =========================================================================
+       8. SEÇİMLƏR MENYUSU (MOBİLDƏ ALT SƏHİFƏ / KOMPÜTERDƏ SAĞ PANEL)
+       ========================================================================= */
+    #sheetBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 32;
+      background: rgba(15, 23, 42, 0.36);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    #sheetBackdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #optionsSheet {
+      position: fixed;
+      z-index: 35;
+      top: calc(58px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      width: min(330px, calc(100vw - 24px));
+      max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.98);
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: pan-y;
+    }
+
+    #optionsSheet.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    @media (max-width: 640px) {
+      #optionsSheet {
+        top: auto;
+        right: 0;
+        left: 0;
+        bottom: 0;
+        width: 100vw;
+        max-height: 78dvh;
+        border-radius: 22px 22px 0 0;
+        border-bottom: none;
+        padding-bottom: var(--safe-bottom);
+        transform: translateY(100%);
+      }
+      #optionsSheet.show {
+        transform: translateY(0);
+      }
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.45);
+      margin: 8px auto 0;
+      display: none;
+    }
+
+    @media (max-width: 640px) {
+      .sheet-handle { display: block; }
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--ui-border);
+      flex-shrink: 0;
+    }
+
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .sheet-sub {
+      font-size: 11.5px;
+      color: var(--ui-muted);
+      margin-top: 1px;
+    }
+
+    .sheet-body {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sec-label {
+      font-size: 11px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ui-muted);
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Filtr və bölgə düymə çipləri */
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .choice-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      color: var(--ui-text);
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .choice-chip:active {
+      transform: scale(0.96);
+    }
+
+    .choice-chip.is-on {
+      background: var(--accent);
+      border-color: var(--accent-dark);
+      color: #ffffff;
+    }
+
+    .choice-chip .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+
+    .choice-chip .num {
+      font-size: 11px;
+      opacity: 0.78;
+      font-weight: 700;
+    }
+
+    /* Segment (tema seçici) */
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--ui-chip);
+    }
+
+    .seg-item {
+      height: 33px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ui-muted);
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .seg-item.is-on {
+      background: var(--ui-bg-solid);
+      color: var(--ui-text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    }
+
+    body.theme-tund .seg-item.is-on {
+      background: #334155;
+      color: #f8fafc;
+    }
+
+    /* Çətin rejim açarı (switch) */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      cursor: pointer;
+    }
+
+    .switch {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.48);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.18s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+      transition: transform 0.18s ease;
+    }
+
+    input:checked + .switch {
+      background: var(--accent);
+    }
+
+    input:checked + .switch::after {
+      transform: translateX(18px);
+    }
+
+    /* Sıfırlama düyməsi */
+    .reset-btn {
+      width: 100%;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      color: var(--ui-text);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+
+    .reset-btn:active {
+      transform: scale(0.98);
+    }
+
+    .sheet-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ui-muted);
+      padding-top: 2px;
+    }
+  </style>
+</head>
+<body class="theme-fiziki">
+
+  <!-- =========================================================================
+       TAM EKRAN VEKTOR XƏRİTƏ SƏHNƏSİ (BARMAQLA YAXINLAŞDIRMA + SÜRÜŞDÜRMƏ)
+       ========================================================================= -->
+  <div id="mapStage" aria-label="İnteraktiv Dünya Dənizləri Xəritəsi">
+    <svg id="mapSvg">
+      <defs>
+        <linearGradient id="oceanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" style="stop-color: var(--ocean-top);" />
+          <stop offset="50%" style="stop-color: var(--ocean-mid);" />
+          <stop offset="100%" style="stop-color: var(--ocean-bot);" />
+        </linearGradient>
+        <clipPath id="globeClip">
+          <path id="globeClipPath" d="" />
+        </clipPath>
+      </defs>
+
+      <!-- Bütün pan/zoom bu tək vektor qrupuna tətbiq olunur (sıfır bulanıqlıq!) -->
+      <g id="viewport">
+        <path id="globeOcean" class="globe-ocean" d="" />
+        <g id="graticuleLayer" clip-path="url(#globeClip)"></g>
+        <g id="landLayer" clip-path="url(#globeClip)"></g>
+        <g id="bordersLayer" clip-path="url(#globeClip)"></g>
+        <g id="markersLayer"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- =========================================================================
+       ÜST YIĞCAM ÜZƏN İDARƏETMƏ PANELİ (3 DÜYMƏ — TƏK SƏTİRDƏ)
+       ========================================================================= -->
+  <nav id="topBar" aria-label="Xəritə idarəetməsi">
+    <button id="btnLabels" type="button" class="top-btn glass">
+      <span id="eyeSlot" style="display:inline-flex;"></span>
+      <span id="labelsText">Adları gizlət</span>
+    </button>
+
+    <button id="btnQuiz" type="button" class="top-btn glass">
+      <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span id="quizBtnText">Özünü yoxla</span>
+    </button>
+
+    <button id="btnOptions" type="button" class="top-btn glass">
+      <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+      </svg>
+      <span>Seçimlər</span>
+      <span id="filterDot" class="filter-dot"></span>
+    </button>
+  </nav>
+
+  <!-- =========================================================================
+       ÖZÜNÜ YOXLA (SINAQ) PANELİ
+       ========================================================================= -->
+  <section id="quizBar" class="glass" aria-live="polite">
+    <div id="quizActiveView">
+      <div class="quiz-head">
+        <span class="quiz-tag"><i></i>Özünü yoxla</span>
+        <div class="quiz-stats">
+          <span id="quizScore" class="chip">Xal: 0 / 0</span>
+          <span id="quizStep" style="color:var(--ui-muted);">1 / 47</span>
+        </div>
+      </div>
+
+      <div class="quiz-body">
+        <div style="min-width:0;">
+          <div class="quiz-prompt-label">Tapın:</div>
+          <div id="quizTarget" class="quiz-target">—</div>
+        </div>
+        <div class="quiz-actions">
+          <button id="btnQuizHint" type="button" class="mini-btn amber">İpucu</button>
+          <button id="btnQuizSkip" type="button" class="mini-btn">Keç</button>
+          <button id="btnQuizClose" type="button" class="close-icon-btn" aria-label="Sınağı bağla">×</button>
+        </div>
+      </div>
+
+      <div id="quizFeedback" class="quiz-feedback"></div>
+    </div>
+
+    <div id="quizFinishView" class="quiz-finish">
+      <div style="font-size:16px;font-weight:800;">Sınaq tamamlandı!</div>
+      <div id="quizSummary" style="font-size:13px;color:var(--ui-muted);margin-top:4px;"></div>
+      <div style="display:flex;justify-content:center;gap:8px;margin-top:11px;">
+        <button id="btnQuizAgain" type="button" class="top-btn is-active-green" style="height:36px;padding:0 14px;">Yenidən başla</button>
+        <button id="btnQuizDone" type="button" class="top-btn glass" style="height:36px;padding:0 14px;">Bağla</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       AŞAĞI DƏNİZ MƏLUMAT KARTI (İŞARƏYƏ TOXUNANDA AÇILIR)
+       ========================================================================= -->
+  <div id="seaCard" class="glass" role="dialog" aria-live="polite">
+    <div class="card-top">
+      <div id="cardTitle" class="card-title">—</div>
+      <button id="btnCloseCard" type="button" class="close-icon-btn" aria-label="Bağla">×</button>
+    </div>
+    <div class="card-meta">
+      <span id="cardType" class="type-pill"></span>
+      <span id="cardOcean" class="ocean-pill"></span>
+    </div>
+    <div id="cardSub" class="card-sub"></div>
+  </div>
+
+  <!-- =========================================================================
+       İLK AÇILIŞDA 3.5 SANİYƏLİK SENSOR İPUCU
+       ========================================================================= -->
+  <div id="gestureHint">İki barmaqla yaxınlaşdırın • Bir barmaqla sürüşdürün</div>
+
+  <!-- Qısa bildiriş -->
+  <div id="toast"></div>
+
+  <!-- =========================================================================
+       SEÇİMLƏR MENYUSU (FİLTRLƏR, ÇƏTİN REJİM, TEMA, BÖLGƏLƏR, SIFIRLA)
+       ========================================================================= -->
+  <div id="sheetBackdrop"></div>
+  <aside id="optionsSheet" class="glass" aria-label="Xəritə seçimləri">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <div class="sheet-title">Xəritə seçimləri</div>
+        <div id="countSummary" class="sheet-sub">47 dəniz göstərilir</div>
+      </div>
+      <button id="btnCloseSheet" type="button" class="close-icon-btn" aria-label="Menyunu bağla">×</button>
+    </div>
+
+    <div class="sheet-body">
+      <!-- 1. Növ filtri -->
+      <div>
+        <div class="sec-label">Dənizlərin növü</div>
+        <div id="typeFilterGroup" class="chip-wrap">
+          <button type="button" class="choice-chip is-on" data-type="all">Hamısı</button>
+          <button type="button" class="choice-chip" data-type="daxili">
+            <span class="dot" style="background:var(--c-daxili);"></span>
+            <span>Daxili</span>
+            <span class="num" id="num-daxili">12</span>
+          </button>
+          <button type="button" class="choice-chip" data-type="kenar">
+            <span class="dot" style="background:var(--c-kenar);"></span>
+            <span>Kənar</span>
+            <span class="num" id="num-kenar">27</span>
+          </button>
+          <button type="button" class="choice-chip" data-type="adalararasi">
+            <span class="dot" style="background:var(--c-adalararasi);"></span>
+            <span>Adalararası</span>
+            <span class="num" id="num-adalararasi">8</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Okean filtri -->
+      <div>
+        <div class="sec-label">Okeanlar</div>
+        <div id="oceanFilterGroup" class="chip-wrap">
+          <button type="button" class="choice-chip is-on" data-ocean="all">Hamısı</button>
+          <button type="button" class="choice-chip" data-ocean="sakit">
+            <span>Sakit</span> <span class="num" id="num-sakit">16</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="atlantik">
+            <span>Atlantik</span> <span class="num" id="num-atlantik">14</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="hind">
+            <span>Hind</span> <span class="num" id="num-hind">7</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="simal_buzlu">
+            <span>Şimal Buzlu</span> <span class="num" id="num-simal_buzlu">10</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Çətin rejim -->
+      <div>
+        <label class="toggle-row">
+          <div>
+            <div style="font-size:13px;font-weight:700;">Rəngləri eyniləşdir</div>
+            <div style="font-size:11px;color:var(--ui-muted);margin-top:1px;">Çətin rejim — növü rəngdən gizlət</div>
+          </div>
+          <input id="chkUniform" type="checkbox" style="display:none;" />
+          <span class="switch"></span>
+        </label>
+      </div>
+
+      <!-- 4. Xəritə görünüşü -->
+      <div>
+        <div class="sec-label">Xəritə görünüşü</div>
+        <div class="seg-bar">
+          <button type="button" class="seg-item is-on" data-theme="fiziki">Fiziki</button>
+          <button type="button" class="seg-item" data-theme="kontur">Kontur</button>
+          <button type="button" class="seg-item" data-theme="tund">Tünd</button>
+        </div>
+      </div>
+
+      <!-- 5. Sürətli bölgəyə keçid -->
+      <div>
+        <div class="sec-label">Sürətli bölgəyə keçid</div>
+        <div id="regionGroup" class="chip-wrap">
+          <button type="button" class="choice-chip is-on" data-region="dunya">Dünya</button>
+          <button type="button" class="choice-chip" data-region="araliq">Aralıq dənizi</button>
+          <button type="button" class="choice-chip" data-region="serqi_asiya">Şərqi Asiya</button>
+          <button type="button" class="choice-chip" data-region="arktika">Arktika</button>
+          <button type="button" class="choice-chip" data-region="antarktika">Antarktika</button>
+        </div>
+      </div>
+
+      <!-- 6. Xəritəni sıfırla -->
+      <button id="btnResetMap" type="button" class="reset-btn">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+        </svg>
+        <span>Xəritəni sıfırla (Dünya görünüşü)</span>
+      </button>
+
+      <div class="sheet-foot">
+        <span id="mapSourceNote">Daxili oflayn vektor xəritə</span>
+        <span>1x – 18x vektor zoom</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+       * 1. ROBINSON PROYEKSİYASI — project(lat, lon)
+       * Bütün qitələr və 47 dəniz eyni funksiya ilə dəqiq koordinatda hesablanır
+       * ======================================================================= */
+      const MAP_W = 1200;
+      const MAP_H = 610;
+      const CX = MAP_W / 2;
+      const CY = MAP_H / 2;
+      const HALF_W = 582;
+      const HALF_H = 294;
+
+      const ROB_PLEN = [
+        1.0000, 0.9986, 0.9954, 0.9900, 0.9822, 0.9730, 0.9600, 0.9427, 0.9216,
+        0.8962, 0.8679, 0.8350, 0.7986, 0.7597, 0.7186, 0.6732, 0.6213, 0.5722, 0.5322
+      ];
+      const ROB_PDFE = [
+        0.0000, 0.0620, 0.1240, 0.1860, 0.2480, 0.3100, 0.3720, 0.4340, 0.4958,
+        0.5571, 0.6176, 0.6769, 0.7346, 0.7903, 0.8435, 0.8936, 0.9394, 0.9761, 1.0000
+      ];
+
+      /** Enlik (lat) və uzunluğu (lon) SVG [x, y] nöqtəsinə çevirir */
+      function project(lat, lon) {
+        const cLat = Math.max(-89.9, Math.min(89.9, lat));
+        const cLon = Math.max(-180, Math.min(180, lon));
+        const absLat = Math.abs(cLat);
+        const idx = Math.min(17, Math.floor(absLat / 5));
+        const t = (absLat - idx * 5) / 5;
+        const plen = ROB_PLEN[idx] + t * (ROB_PLEN[idx + 1] - ROB_PLEN[idx]);
+        const pdfe = ROB_PDFE[idx] + t * (ROB_PDFE[idx + 1] - ROB_PDFE[idx]);
+        return [
+          CX + (cLon / 180) * HALF_W * plen,
+          CY - (cLat >= 0 ? 1 : -1) * HALF_H * pdfe
+        ];
+      }
+
+      /* =======================================================================
+       * 2. BÜTÜN 47 DƏNİZ (DƏQİQ KOORDİNAT, NÖV VƏ OKEAN İLƏ)
+       * ======================================================================= */
+      const TYPE_INFO = {
+        daxili: {
+          label: 'Daxili dəniz',
+          cssVar: 'var(--c-daxili)',
+          bg: 'rgba(244, 63, 94, 0.15)',
+          color: '#e11d48'
+        },
+        kenar: {
+          label: 'Kənar dəniz',
+          cssVar: 'var(--c-kenar)',
+          bg: 'rgba(8, 145, 178, 0.15)',
+          color: '#0e7490'
+        },
+        adalararasi: {
+          label: 'Adalararası dəniz',
+          cssVar: 'var(--c-adalararasi)',
+          bg: 'rgba(147, 51, 234, 0.15)',
+          color: '#7e22ce'
+        }
+      };
+
+      const SEAS = [
+        // 1. Daxili dənizlər (12)
+        { id: 1,  name: 'Baltik dənizi',        type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 58.0,  lon: 20.0,   dx: 0,   dy: -15 },
+        { id: 2,  name: 'Aralıq dənizi',        type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 34.5,  lon: 18.0,   dx: 0,   dy: 16 },
+        { id: 3,  name: 'Tirren dənizi',        type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 40.0,  lon: 13.0,   dx: -11, dy: 2,   align: 'end',   sub: 'Aralıq dənizi hövzəsi' },
+        { id: 4,  name: 'İon dənizi',           type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 37.8,  lon: 18.5,   dx: 11,  dy: 5,   align: 'start', sub: 'Aralıq dənizi hövzəsi' },
+        { id: 5,  name: 'Adriatik dənizi',      type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 43.0,  lon: 15.5,   dx: 0,   dy: -15, sub: 'Aralıq dənizi hövzəsi' },
+        { id: 6,  name: 'Liquriya dənizi',      type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 43.8,  lon: 9.0,    dx: -11, dy: -7,  align: 'end',   sub: 'Aralıq dənizi hövzəsi' },
+        { id: 7,  name: 'Egey dənizi',          type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 38.5,  lon: 25.0,   dx: 0,   dy: 16,  sub: 'Aralıq dənizi hövzəsi' },
+        { id: 8,  name: 'Mərmərə dənizi',       type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 40.7,  lon: 28.2,   dx: 11,  dy: 2,   align: 'start' },
+        { id: 9,  name: 'Qara dəniz',           type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 43.3,  lon: 34.0,   dx: 0,   dy: 16 },
+        { id: 10, name: 'Azov dənizi',          type: 'daxili', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 46.1,  lon: 36.8,   dx: 0,   dy: -15 },
+        { id: 11, name: 'Qırmızı dəniz',        type: 'daxili', ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: 20.5,  lon: 38.5,   dx: -11, dy: 0,   align: 'end' },
+        { id: 12, name: 'Ağ dəniz',             type: 'daxili', ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 65.8,  lon: 37.5,   dx: 11,  dy: 0,   align: 'start' },
+
+        // 2. Kənar dənizlər (27)
+        { id: 13, name: 'Berinq dənizi',        type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 58.0,  lon: -175.0, dx: 11,  dy: 4,   align: 'start' },
+        { id: 14, name: 'Oxot dənizi',          type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 54.0,  lon: 148.0,  dx: 0,   dy: -15 },
+        { id: 15, name: 'Yapon dənizi',         type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 40.0,  lon: 134.5,  dx: 11,  dy: 0,   align: 'start' },
+        { id: 16, name: 'Sarı dəniz',           type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 35.5,  lon: 123.0,  dx: -11, dy: -4,  align: 'end' },
+        { id: 17, name: 'Şərqi-Çin dənizi',     type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 29.5,  lon: 125.5,  dx: 11,  dy: 2,   align: 'start' },
+        { id: 18, name: 'Cənubi-Çin dənizi',    type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 13.0,  lon: 114.0,  dx: -11, dy: 0,   align: 'end' },
+        { id: 19, name: 'Mərcan dənizi',        type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -18.0, lon: 155.0,  dx: 0,   dy: -15 },
+        { id: 20, name: 'Tasman dənizi',        type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -38.0, lon: 160.0,  dx: 0,   dy: 16 },
+        { id: 21, name: 'Ross dənizi',          type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -74.5, lon: -175.0, dx: 11,  dy: -10, align: 'start' },
+        { id: 22, name: 'Amundsen dənizi',      type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -72.5, lon: -112.0, dx: 0,   dy: -15 },
+        { id: 23, name: 'Bellinshauzen dənizi', type: 'kenar',  ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -71.0, lon: -85.0,  dx: 0,   dy: -15 },
+        { id: 24, name: 'Şimal dənizi',         type: 'kenar',  ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 56.5,  lon: 3.5,    dx: 0,   dy: -15 },
+        { id: 25, name: 'Karib dənizi',         type: 'kenar',  ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 15.0,  lon: -75.0,  dx: 0,   dy: -15 },
+        { id: 26, name: 'Ueddell dənizi',       type: 'kenar',  ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: -71.0, lon: -45.0,  dx: 0,   dy: -15 },
+        { id: 27, name: 'Ərəbistan dənizi',     type: 'kenar',  ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: 15.0,  lon: 64.0,   dx: 0,   dy: -15 },
+        { id: 28, name: 'Andaman dənizi',       type: 'kenar',  ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: 10.5,  lon: 95.5,   dx: 0,   dy: 16 },
+        { id: 29, name: 'Timor dənizi',         type: 'kenar',  ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: -11.0, lon: 127.0,  dx: 0,   dy: 16 },
+        { id: 30, name: 'Arafur dənizi',        type: 'kenar',  ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: -9.5,  lon: 135.5,  dx: 11,  dy: 2,   align: 'start' },
+        { id: 31, name: 'Deyvis dənizi',        type: 'kenar',  ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: -66.0, lon: 92.0,   dx: 11,  dy: -10, align: 'start' },
+        { id: 32, name: 'Birlik dənizi',        type: 'kenar',  ocean: 'hind',        oceanLabel: 'Hind okeanı',       lat: -65.5, lon: 72.0,   dx: -11, dy: -10, align: 'end' },
+        { id: 33, name: 'Norveç dənizi',        type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 67.5,  lon: 4.0,    dx: 0,   dy: -15 },
+        { id: 34, name: 'Barens dənizi',        type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 74.0,  lon: 38.0,   dx: 0,   dy: -15 },
+        { id: 35, name: 'Kara dənizi',          type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 74.5,  lon: 72.0,   dx: 0,   dy: -15 },
+        { id: 36, name: 'Laptevlər dənizi',     type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 75.5,  lon: 125.0,  dx: 0,   dy: -15 },
+        { id: 37, name: 'Şərqi-Sibir dənizi',   type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 73.0,  lon: 163.0,  dx: -10, dy: -15, align: 'end' },
+        { id: 38, name: 'Çukot dənizi',         type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 69.5,  lon: -171.0, dx: 10,  dy: -13, align: 'start' },
+        { id: 39, name: 'Bofort dənizi',        type: 'kenar',  ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 72.5,  lon: -138.0, dx: 0,   dy: -15 },
+
+        // 3. Adalararası dənizlər (8)
+        { id: 40, name: 'Filippin dənizi',      type: 'adalararasi', ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 20.0,  lon: 134.0,  dx: 11,  dy: 0,   align: 'start' },
+        { id: 41, name: 'Sulu dənizi',          type: 'adalararasi', ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 8.5,   lon: 120.5,  dx: -11, dy: -4,  align: 'end' },
+        { id: 42, name: 'Sulavesi dənizi',      type: 'adalararasi', ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: 3.5,   lon: 122.0,  dx: 11,  dy: 2,   align: 'start' },
+        { id: 43, name: 'Yava dənizi',          type: 'adalararasi', ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -5.2,  lon: 111.5,  dx: -11, dy: 4,   align: 'end' },
+        { id: 44, name: 'Fici dənizi',          type: 'adalararasi', ocean: 'sakit',       oceanLabel: 'Sakit okean',       lat: -20.0, lon: 174.0,  dx: -11, dy: 0,   align: 'end' },
+        { id: 45, name: 'İrlandiya dənizi',     type: 'adalararasi', ocean: 'atlantik',    oceanLabel: 'Atlantik okean',    lat: 53.6,  lon: -4.7,   dx: -11, dy: 4,   align: 'end' },
+        { id: 46, name: 'Qrenlandiya dənizi',   type: 'adalararasi', ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 75.0,  lon: -8.0,   dx: 0,   dy: -15 },
+        { id: 47, name: 'Baffin dənizi',        type: 'adalararasi', ocean: 'simal_buzlu', oceanLabel: 'Şimal Buzlu okean', lat: 73.5,  lon: -67.0,  dx: 0,   dy: -15 }
+      ];
+
+      const REGIONS = {
+        dunya:       { lat: 8,   lon: 10,  zoom: 1.0 },
+        araliq:      { lat: 40,  lon: 22,  zoom: 5.5 },
+        serqi_asiya: { lat: 14,  lon: 126, zoom: 3.0 },
+        arktika:     { lat: 72,  lon: 35,  zoom: 2.5 },
+        antarktika:  { lat: -70, lon: -45, zoom: 2.2 }
+      };
+
+      /* =======================================================================
+       * 3. 100% OFLAYN DAXİLİ VEKTOR KONTURLARI ([lon, lat])
+       * Bütün 47 dənizin akvatoriyası dəqiq açıq saxlanılıb
+       * ======================================================================= */
+      const OFFLINE_LAND = [
+        // Şimali Amerika
+        [
+          [-168,66],[-162,70],[-156,71.3],[-141,69.7],[-133,69.5],[-125,69.5],[-115,68.5],[-96,68],
+          [-82,66.5],[-80,62.5],[-94,61],[-92,57],[-80,52],[-78,56],[-78,62.5],[-65,60],[-60,54],
+          [-55,52],[-60,46],[-66,45],[-70,42],[-75,38],[-76,35],[-81,31],[-80,25.5],[-82.5,27],
+          [-84,30],[-90,29.2],[-97,26],[-97,21],[-94,18.2],[-90.5,21],[-87,21.4],[-88.3,16],
+          [-83.5,15],[-83,10],[-78,8.5],[-80,7.5],[-85,10],[-92,14.5],[-104,19],[-106,23],
+          [-110,27],[-114,31.5],[-110,23.5],[-112,24],[-117,32.5],[-122.5,38],[-124.5,43],
+          [-124.5,48.5],[-130,54],[-138,59],[-148,60.5],[-155,57],[-162,55],[-166,54.5],
+          [-160,59],[-166,61],[-165,64],[-168,66]
+        ],
+        // Qrenlandiya, Baffin, Viktoriya, Elsmir
+        [[-44,60],[-52,64],[-54,70],[-58,75],[-70,77],[-65,81],[-45,83],[-22,82],[-18,77],[-21,71],[-32,68],[-40,63],[-44,60]],
+        [[-84,71],[-75,73.5],[-64,68],[-62,64],[-67,62],[-77,64.5],[-81,68],[-84,71]],
+        [[-118,71],[-111,73],[-104,72],[-104,69],[-114,68.8],[-118,71]],
+        [[-86,77],[-76,82],[-64,82],[-74,77],[-82,76.5],[-86,77]],
+        // Kuba, Haiti
+        [[-84.8,21.8],[-82,23.1],[-78,22.2],[-74.2,20.1],[-77,19.9],[-82,21.6],[-84.8,21.8]],
+        [[-74.4,18.4],[-71.5,19.8],[-68.4,18.5],[-71.5,17.8],[-74.4,18.4]],
+        // Cənubi Amerika
+        [
+          [-78,9],[-75,11],[-70,12],[-62,10.5],[-52,5],[-49,0],[-35,-6],[-38,-13],[-41,-22],
+          [-48,-26],[-53,-34],[-58,-38],[-65,-42],[-67,-50],[-67,-55],[-71,-55.5],[-75,-48],
+          [-73,-38],[-71,-30],[-71,-18],[-77,-12],[-81,-5],[-80,1],[-77,6],[-78,9]
+        ],
+        // İslandiya, Böyük Britaniya, İrlandiya
+        [[-24,64],[-22,66.2],[-14,66.3],[-13.8,64.2],[-20,63.4],[-24,64]],
+        [[-5.5,50.1],[-3.1,51.6],[-4.2,53.2],[-3.5,54.8],[-5.4,58.3],[-2,58.6],[-1.6,55.5],[1.6,52.6],[1.3,51.1],[-5.5,50.1]],
+        [[-10.2,51.8],[-9.5,54.4],[-6.2,55.2],[-6.1,52.3],[-8.8,51.5],[-10.2,51.8]],
+        // Avrasiya (Ağ dəniz, Baltik, Azov, Qara, Mərmərə, Egey, Adriatik, Liquriya, Sarı dəniz dəqiq oyulub)
+        [
+          [-9,37],[-9,43],[-2,43.5],[-4.5,48],[2,51],[8.5,54],[8.5,57],[10.5,57.5],[10,54.5],
+          [14,54],[19,54.6],[21,56],[24,57.5],[24,59.5],[29.5,60],[21.5,60.5],[21,63.5],[24.5,65.8],
+          [20,63],[17,60],[15,56],[12.5,56],[10.5,59],[5.2,60.5],[6,63],[13,66],[18,69.5],
+          [27,71],[32,69.5],[40.5,67.5],[39.5,66.2],[34.5,66.8],[34.8,64.5],[38.2,64.0],[40.5,65.2],
+          [43.8,66.8],[50,68.5],[60,69.5],[68,72.5],[74,71.5],[82,73.5],[95,76],[104,77.5],
+          [114,74],[126,73],[140,72.5],[155,70.5],[170,70],[180,66.5],[177,62],[165,60],
+          [162,56],[156,51],[156,58],[144,59.5],[136,54],[141,51],[136,44],[131,42.5],[127,40],
+          [129.3,35.2],[126.2,34.8],[125.2,38],[122,40],[118,39],[122.2,37.2],[120.2,34.2],
+          [121.8,31],[120,25],[114,22.2],[109,21.5],[106,20.5],[109,13],[105,9],[101,13.5],
+          [104,1.4],[100,5],[98,10],[97,16],[94,16.5],[92,22],[88,22],[80,13],[77.5,8.1],
+          [73,19],[69,23],[66,25],[57,25.5],[50,30],[48,29.5],[51.5,24],[59.5,22.5],[54,17],
+          [44,12.8],[40,20],[35,28],[33,31],[35.5,33],[36,36.8],[30,36.5],[27,37.5],[26.3,40.1],
+          [28.2,40.3],[29.5,40.7],[29.2,41.2],[35,42],[41.5,41.5],[40,43.5],[37.2,45.1],
+          [39.0,47.0],[37.2,47.2],[35.0,46.4],[35.6,45.3],[33.5,44.5],[33,46],[30.5,46.5],
+          [28.5,43],[28.8,41.3],[27.3,41.0],[26.0,40.6],[23.5,40.4],[23.9,38],[22,36.5],
+          [20.2,39.5],[19.4,41.8],[14,45.6],[12.5,44.5],[16,41.5],[18.4,40.2],[16,38],
+          [13.5,41],[10.4,43.8],[8.8,44.4],[5.2,43.3],[3,42.2],[-0.5,38.5],[-5.5,36],[-9,37]
+        ],
+        // Afrika
+        [
+          [-6,35.8],[3,36.8],[10.5,37],[11,33.5],[15,32.5],[20,32.5],[25,31.5],[32.5,31.2],
+          [34,27.5],[38,21],[43.2,12.5],[51,11.8],[45,2],[40,-6],[40.5,-15],[35,-24],
+          [28,-33],[18.5,-34.3],[15,-26],[12,-16],[12,-6],[9,4],[2,6],[-8,4.5],[-14,9],
+          [-17.5,14.8],[-16,21],[-10,30],[-6,35.8]
+        ],
+        // Aralıq adaları (Siciliya, Sardiniya, Korsika, Krit, Kipr)
+        [[12.4,37.8],[15.6,38.2],[15.1,36.7],[12.4,37.8]],
+        [[8.2,40.9],[9.8,41.1],[9.6,39.0],[8.4,39.1],[8.2,40.9]],
+        [[8.6,42.7],[9.5,42.9],[9.3,41.4],[8.6,41.8],[8.6,42.7]],
+        [[23.6,35.4],[26.2,35.2],[25.5,34.9],[23.6,35.2],[23.6,35.4]],
+        [[32.3,35.1],[34.5,35.6],[33.9,34.9],[32.4,34.7],[32.3,35.1]],
+        // Madaqaskar, Şri-Lanka
+        [[49.2,-12.2],[50.4,-16],[47,-25],[43.8,-25],[44.5,-17],[49.2,-12.2]],
+        [[80.0,9.7],[81.8,7.4],[80.5,6.0],[79.7,7.5],[80.0,9.7]],
+        // Arktika adaları (Şpitsbergen, Novaya Zemlya, Şimal Torpağı, Yeni Sibir)
+        [[11,78],[18,79.8],[25,79.5],[19,77],[11,78]],
+        [[52,71],[57,74],[68,77],[66,75],[56,70.5],[52,71]],
+        [[92,79],[102,81],[106,78.5],[96,78],[92,79]],
+        [[136,75],[146,76],[150,74.8],[138,74],[136,75]],
+        // Saxalin, Yaponiya, Tayvan
+        [[142,54.3],[143.5,51.5],[143,46],[141.8,46.5],[141.8,52],[142,54.3]],
+        [[140.2,41.8],[141.6,45.4],[145.5,43.3],[141.5,41.5],[140.2,41.8]],
+        [[131,34],[135,34.5],[140.8,35.8],[141.5,41.2],[140,40.5],[137,37],[132,35.3],[131,34]],
+        [[129.6,33.5],[131.8,33.2],[130.8,31.0],[129.8,32.0],[129.6,33.5]],
+        [[120.2,22.0],[121.6,25.2],[121.8,24.2],[120.8,21.9],[120.2,22.0]],
+        // Filippin, Sumatra, Yava, Borneo, Sulavesi, Timor
+        [[120,18.4],[122.4,18.2],[123.8,13.0],[120.5,14.2],[120,18.4]],
+        [[122,7.0],[126.4,9.6],[126.2,6.2],[124.2,6.0],[122,7.0]],
+        [[95.3,5.5],[99.5,3.5],[105.8,-5.8],[102,-4],[97,1],[95.3,5.5]],
+        [[105.5,-6.2],[114.4,-7.8],[114.2,-8.7],[106,-7.2],[105.5,-6.2]],
+        [[109,1.8],[117,6.8],[118.6,1.2],[116,-3.6],[110,-3.2],[109,1.8]],
+        [[119,-5.2],[120.2,-0.5],[125,1.5],[123,-1.2],[122.5,-4.5],[119,-5.2]],
+        [[123.6,-10.2],[127.2,-8.4],[126.5,-9.2],[123.6,-10.2]],
+        // Yeni Qvineya, Avstraliya, Tasmaniya, Yeni Zelandiya, Fici
+        [[131,-1.5],[135,-2.5],[141,-2.6],[147,-6.5],[150.5,-10.4],[145,-8],[139,-8.5],[134,-4],[131,-1.5]],
+        [
+          [114,-22],[122,-17],[131,-12],[136,-12.5],[137,-15.5],[141,-15],[142.5,-10.8],
+          [146,-18],[153,-26],[153.5,-28.5],[150,-37.5],[141,-38],[135,-34.5],[124,-34],
+          [115,-34.5],[113.5,-26],[114,-22]
+        ],
+        [[144.8,-40.8],[148.2,-41.2],[147,-43.5],[145.3,-42.5],[144.8,-40.8]],
+        [[172.7,-34.4],[178.5,-37.7],[175.3,-41.5],[174,-39.2],[172.7,-34.4]],
+        [[173.5,-40.7],[171.2,-44.5],[167.2,-46.3],[166.5,-45.2],[170.5,-42.5],[173.5,-40.7]],
+        [[177.3,-17.5],[178.6,-17.7],[178.2,-18.2],[177.3,-18.0],[177.3,-17.5]],
+        // Antarktida
+        [
+          [-180,-89.5],[-180,-78.2],[-165,-78.5],[-155,-77.5],[-140,-75.5],[-120,-74.2],
+          [-102,-73.2],[-88,-72.5],[-74,-72.5],[-64,-67],[-57,-63.5],[-61,-68],[-61,-74],
+          [-50,-77.5],[-35,-78],[-20,-74],[-5,-71],[15,-70],[40,-68.5],[60,-67.5],
+          [72,-69],[82,-67],[98,-66.5],[118,-66.8],[140,-66.8],[165,-71.5],[170,-77.5],
+          [180,-78.2],[180,-89.5],[-180,-89.5]
+        ]
+      ];
+
+      /* =======================================================================
+       * 4. TƏTBİQİN VƏZİYYƏTİ (STATE)
+       * ======================================================================= */
+      const state = {
+        theme: 'fiziki',
+        labelsHidden: false,
+        uniformColor: false,
+        sheetOpen: false,
+        typeFilter: 'all',     // 'all' | 'daxili' | 'kenar' | 'adalararasi'
+        oceanFilter: 'all',    // 'all' | 'sakit' | 'atlantik' | 'hind' | 'simal_buzlu'
+        activeRegion: 'dunya',
+        selectedSeaId: null,
+
+        // Kamera (1x – 18x vektor zoom)
+        fitScale: 1,
+        scale: 1,
+        minScale: 1,
+        maxScale: 18,
+        tx: 0,
+        ty: 0,
+        animId: null,
+        rafPending: false,
+
+        // Quiz (Özünü yoxla)
+        quiz: {
+          active: false,
+          queue: [],
+          index: 0,
+          correct: 0,
+          answered: 0,
+          attempts: 0,
+          locked: false,
+          savedLabelsHidden: false,
+          pulsingId: null
+        }
+      };
+
+      const markerMap = new Map();
+      let hintTimer = null;
+      let toastTimer = null;
+      let quizTimer = null;
+
+      /* =======================================================================
+       * 5. DOM ELEMENTLƏRİ
+       * ======================================================================= */
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = {
+        stage: document.getElementById('mapStage'),
+        svg: document.getElementById('mapSvg'),
+        viewport: document.getElementById('viewport'),
+        globeClipPath: document.getElementById('globeClipPath'),
+        globeOcean: document.getElementById('globeOcean'),
+        graticule: document.getElementById('graticuleLayer'),
+        land: document.getElementById('landLayer'),
+        borders: document.getElementById('bordersLayer'),
+        markers: document.getElementById('markersLayer'),
+
+        btnLabels: document.getElementById('btnLabels'),
+        eyeSlot: document.getElementById('eyeSlot'),
+        labelsText: document.getElementById('labelsText'),
+        btnQuiz: document.getElementById('btnQuiz'),
+        quizBtnText: document.getElementById('quizBtnText'),
+        btnOptions: document.getElementById('btnOptions'),
+        filterDot: document.getElementById('filterDot'),
+
+        quizBar: document.getElementById('quizBar'),
+        quizActiveView: document.getElementById('quizActiveView'),
+        quizFinishView: document.getElementById('quizFinishView'),
+        quizScore: document.getElementById('quizScore'),
+        quizStep: document.getElementById('quizStep'),
+        quizTarget: document.getElementById('quizTarget'),
+        quizFeedback: document.getElementById('quizFeedback'),
+        quizSummary: document.getElementById('quizSummary'),
+        btnQuizHint: document.getElementById('btnQuizHint'),
+        btnQuizSkip: document.getElementById('btnQuizSkip'),
+        btnQuizClose: document.getElementById('btnQuizClose'),
+        btnQuizAgain: document.getElementById('btnQuizAgain'),
+        btnQuizDone: document.getElementById('btnQuizDone'),
+
+        seaCard: document.getElementById('seaCard'),
+        cardTitle: document.getElementById('cardTitle'),
+        cardType: document.getElementById('cardType'),
+        cardOcean: document.getElementById('cardOcean'),
+        cardSub: document.getElementById('cardSub'),
+        btnCloseCard: document.getElementById('btnCloseCard'),
+
+        gestureHint: document.getElementById('gestureHint'),
+        toast: document.getElementById('toast'),
+
+        backdrop: document.getElementById('sheetBackdrop'),
+        sheet: document.getElementById('optionsSheet'),
+        btnCloseSheet: document.getElementById('btnCloseSheet'),
+        countSummary: document.getElementById('countSummary'),
+        typeBtns: document.querySelectorAll('#typeFilterGroup [data-type]'),
+        oceanBtns: document.querySelectorAll('#oceanFilterGroup [data-ocean]'),
+        chkUniform: document.getElementById('chkUniform'),
+        themeBtns: document.querySelectorAll('[data-theme]'),
+        regionBtns: document.querySelectorAll('#regionGroup [data-region]'),
+        btnResetMap: document.getElementById('btnResetMap'),
+        mapSourceNote: document.getElementById('mapSourceNote')
+      };
+
+      /* =======================================================================
+       * 6. SVG ÇƏKİLİŞİ (QLOBUS, TOR, OFLAYN MATERİKLƏR, 47 MARKER)
+       * ======================================================================= */
+      function svgEl(tag, attrs = {}) {
+        const node = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        return node;
+      }
+
+      function buildGlobeOutline() {
+        const pts = [];
+        for (let lat = -90; lat <= 90; lat += 5) pts.push(project(lat, -180));
+        for (let lat = 90; lat >= -90; lat -= 5) pts.push(project(lat, 180));
+        return 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L') + 'Z';
+      }
+
+      function renderGraticule() {
+        const frag = document.createDocumentFragment();
+        for (let lon = -150; lon <= 150; lon += 30) {
+          const pts = [];
+          for (let lat = -90; lat <= 90; lat += 5) pts.push(project(lat, lon));
+          frag.appendChild(svgEl('path', {
+            class: 'grat-line',
+            d: 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')
+          }));
+        }
+        for (let lat = -60; lat <= 60; lat += 30) {
+          if (lat === 0) continue;
+          const a = project(lat, -180);
+          const b = project(lat, 180);
+          frag.appendChild(svgEl('path', {
+            class: 'grat-line',
+            d: `M${a[0].toFixed(1)},${a[1].toFixed(1)}L${b[0].toFixed(1)},${b[1].toFixed(1)}`
+          }));
+        }
+        [0, 23.44, -23.44].forEach((lat) => {
+          const a = project(lat, -180);
+          const b = project(lat, 180);
+          frag.appendChild(svgEl('path', {
+            class: 'grat-special',
+            d: `M${a[0].toFixed(1)},${a[1].toFixed(1)}L${b[0].toFixed(1)},${b[1].toFixed(1)}`
+          }));
+        });
+        el.graticule.innerHTML = '';
+        el.graticule.appendChild(frag);
+      }
+
+      function ringToD(ring) {
+        if (!ring || ring.length < 2) return '';
+        let d = '';
+        for (let i = 0; i < ring.length; i++) {
+          const [x, y] = project(ring[i][1], ring[i][0]);
+          d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+        }
+        return d + 'Z';
+      }
+
+      function renderOfflineLand() {
+        const d = OFFLINE_LAND.map(ringToD).join(' ');
+        el.land.innerHTML = '';
+        el.land.appendChild(svgEl('path', { class: 'land-path', d }));
+      }
+
+      function buildMarkers() {
+        el.markers.innerHTML = '';
+        markerMap.clear();
+
+        SEAS.forEach((sea) => {
+          const [x, y] = project(sea.lat, sea.lon);
+          const info = TYPE_INFO[sea.type];
+
+          const group = svgEl('g', {
+            class: 'sea-marker',
+            transform: `translate(${x.toFixed(2)}, ${y.toFixed(2)})`,
+            'data-id': sea.id
+          });
+
+          const scaler = svgEl('g', { class: 'sea-scaler' });
+          const ring = svgEl('circle', { class: 'sea-ring', cx: 0, cy: 0, r: 7 });
+          const dot = svgEl('circle', {
+            class: 'sea-dot',
+            cx: 0,
+            cy: 0,
+            r: 5.8,
+            fill: info.cssVar
+          });
+
+          // Adalararası dənizlərə bənövşəyi-qızılı fərqləndirici mərkəz nöqtəsi
+          const goldCore = sea.type === 'adalararasi'
+            ? svgEl('circle', { class: 'sea-gold-core', cx: 0, cy: 0, r: 2.1 })
+            : null;
+
+          // Barmaq üçün geniş toxunma sahəsi (stopPropagation YOXDUR — sürükləməni əngəlləmir!)
+          const hit = svgEl('circle', { class: 'sea-hit', cx: 0, cy: 0, r: 16 });
+
+          // Ad etiketi
+          const label = svgEl('g', { class: 'sea-label' });
+          const anchor = sea.align === 'start' ? 'start' : sea.align === 'end' ? 'end' : 'middle';
+          const lx = sea.dx || 0;
+          const ly = sea.dy || -15;
+
+          const txt = svgEl('text', {
+            class: 'sea-label-txt',
+            x: lx,
+            y: ly,
+            'text-anchor': anchor
+          });
+          txt.textContent = sea.name;
+
+          const approxW = sea.name.length * 6.2 + 12;
+          const rx = anchor === 'start' ? lx - 6 : anchor === 'end' ? lx - approxW + 6 : lx - approxW / 2;
+          const bg = svgEl('rect', {
+            class: 'sea-label-bg',
+            x: rx,
+            y: ly - 9,
+            width: approxW,
+            height: 18,
+            rx: 9,
+            ry: 9
+          });
+
+          label.appendChild(bg);
+          label.appendChild(txt);
+
+          scaler.appendChild(ring);
+          scaler.appendChild(label);
+          scaler.appendChild(dot);
+          if (goldCore) scaler.appendChild(goldCore);
+          scaler.appendChild(hit);
+          group.appendChild(scaler);
+          el.markers.appendChild(group);
+
+          // Dəqiq mətn qutusu ölçüsü
+          try {
+            const b = txt.getBBox();
+            if (b.width > 0) {
+              bg.setAttribute('x', (b.x - 5.5).toFixed(1));
+              bg.setAttribute('y', (b.y - 2.5).toFixed(1));
+              bg.setAttribute('width', (b.width + 11).toFixed(1));
+              bg.setAttribute('height', (b.height + 5).toFixed(1));
+            }
+          } catch (_) {}
+
+          markerMap.set(sea.id, { group, scaler, sea, x, y });
+        });
+      }
+
+      /* =======================================================================
+       * 7. XARİCİ KİTABXANASIZ TOPOJSON DEKODERİ (NATURAL EARTH 110m YÜKLƏMƏ)
+       * ======================================================================= */
+      function clipLonRange(ring, minLon, maxLon) {
+        function clip(pts, inside, inter) {
+          const out = [];
+          if (!pts.length) return out;
+          let prev = pts[pts.length - 1];
+          let prevIn = inside(prev);
+          for (let i = 0; i < pts.length; i++) {
+            const cur = pts[i];
+            const curIn = inside(cur);
+            if (curIn) {
+              if (!prevIn) out.push(inter(prev, cur));
+              out.push(cur);
+            } else if (prevIn) {
+              out.push(inter(prev, cur));
+            }
+            prev = cur;
+            prevIn = curIn;
+          }
+          return out;
+        }
+        const cut = (b) => (a, c) => {
+          const d = c[0] - a[0];
+          const t = Math.abs(d) < 1e-9 ? 0 : (b - a[0]) / d;
+          return [b, a[1] + t * (c[1] - a[1])];
+        };
+        let r = clip(ring, (p) => p[0] >= minLon, cut(minLon));
+        return clip(r, (p) => p[0] <= maxLon, cut(maxLon));
+      }
+
+      function safeRingToD(raw) {
+        if (!raw || raw.length < 3) return '';
+        const unwrapped = [[raw[0][0], raw[0][1]]];
+        let minLon = raw[0][0], maxLon = raw[0][0], maxLat = raw[0][1];
+
+        for (let i = 1; i < raw.length; i++) {
+          let lon = raw[i][0];
+          const lat = raw[i][1];
+          const prevLon = unwrapped[i - 1][0];
+          while (lon - prevLon > 180) lon -= 360;
+          while (lon - prevLon < -180) lon += 360;
+          unwrapped.push([lon, lat]);
+          if (lon < minLon) minLon = lon;
+          if (lon > maxLon) maxLon = lon;
+          if (lat > maxLat) maxLat = lat;
+        }
+
+        const span = unwrapped[unwrapped.length - 1][0] - unwrapped[0][0];
+        if (Math.abs(span) > 300) {
+          // Antarktida (qütbü 360° əhatələyən halqa)
+          const poleLat = maxLat < 0 ? -89.8 : 89.8;
+          let jump = -1;
+          for (let i = 0; i < raw.length - 1; i++) {
+            if (Math.abs(raw[i + 1][0] - raw[i][0]) > 180) { jump = i; break; }
+          }
+          if (jump === -1) return ringToD(raw);
+          const ord = raw.slice(jump + 1).concat(raw.slice(0, jump + 1));
+          const fLon = ord[0][0] >= 0 ? 180 : -180;
+          const lLon = ord[ord.length - 1][0] >= 0 ? 180 : -180;
+          return ringToD([[fLon, poleLat], [fLon, ord[0][1]], ...ord, [lLon, ord[ord.length - 1][1]], [lLon, poleLat]]);
+        }
+
+        if (minLon >= -180 && maxLon <= 180) return ringToD(unwrapped);
+
+        const parts = [];
+        const shifts = [0];
+        if (maxLon > 180) shifts.push(-360);
+        if (minLon < -180) shifts.push(360);
+        for (const s of shifts) {
+          const clipped = clipLonRange(unwrapped.map((p) => [p[0] + s, p[1]]), -180, 180);
+          if (clipped.length >= 3) parts.push(ringToD(clipped));
+        }
+        return parts.join(' ');
+      }
+
+      function decodeTopo(topo, name) {
+        const obj = topo.objects && topo.objects[name];
+        if (!obj) return [];
+        const sc = topo.transform ? topo.transform.scale : [1, 1];
+        const tr = topo.transform ? topo.transform.translate : [0, 0];
+
+        const arcs = topo.arcs.map((arc) => {
+          let x = 0, y = 0;
+          return arc.map((pt) => {
+            x += pt[0]; y += pt[1];
+            return [x * sc[0] + tr[0], y * sc[1] + tr[1]];
+          });
+        });
+
+        const stitch = (idxs) => {
+          const pts = [];
+          for (let i = 0; i < idxs.length; i++) {
+            const k = idxs[i];
+            const a = k < 0 ? arcs[~k].slice().reverse() : arcs[k];
+            for (let j = i === 0 ? 0 : 1; j < a.length; j++) pts.push(a[j]);
+          }
+          return pts;
+        };
+
+        const polys = [];
+        const walk = (g) => {
+          if (!g) return;
+          if (g.type === 'GeometryCollection') g.geometries.forEach(walk);
+          else if (g.type === 'Polygon') polys.push(g.arcs.map(stitch));
+          else if (g.type === 'MultiPolygon') g.arcs.forEach((p) => polys.push(p.map(stitch)));
+        };
+        walk(obj);
+        return polys;
+      }
+
+      async function loadNaturalEarth() {
+        const urls = [
+          'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
+          'https://unpkg.com/world-atlas@2/countries-110m.json'
+        ];
+        for (const url of urls) {
+          try {
+            const ac = new AbortController();
+            const t = setTimeout(() => ac.abort(), 7000);
+            const res = await fetch(url, { signal: ac.signal });
+            clearTimeout(t);
+            if (!res.ok) continue;
+            const topo = await res.json();
+            if (!topo || !topo.objects) continue;
+
+            const landKey = topo.objects.land ? 'land' : 'countries';
+            const landD = [];
+            decodeTopo(topo, landKey).forEach((poly) =>
+              poly.forEach((ring) => {
+                const seg = safeRingToD(ring);
+                if (seg) landD.push(seg);
+              })
+            );
+            if (landD.length) {
+              el.land.innerHTML = '';
+              el.land.appendChild(svgEl('path', { class: 'land-path', d: landD.join(' ') }));
+            }
+
+            if (topo.objects.countries) {
+              const borderD = [];
+              decodeTopo(topo, 'countries').forEach((poly) =>
+                poly.forEach((ring) => {
+                  const seg = safeRingToD(ring);
+                  if (seg) borderD.push(seg);
+                })
+              );
+              if (borderD.length) {
+                el.borders.innerHTML = '';
+                el.borders.appendChild(svgEl('path', { class: 'borders-path', d: borderD.join(' ') }));
+              }
+            }
+
+            el.mapSourceNote.textContent = 'Natural Earth vektor xəritəsi aktivdir';
+            return;
+          } catch (_) {
+            // Oflayn olduqda səssizcə daxili vektor xəritəsi qalır
+          }
+        }
+      }
+
+      /* =======================================================================
+       * 8. KAMERA, TRANSFORMASİYA VƏ AĞILLI MARKER ÖLÇÜLƏNDİRMƏSİ (1x – 18x)
+       * ======================================================================= */
+      function computeFitScale() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        state.fitScale = Math.min((vw * 0.98) / MAP_W, (vh * 0.92) / MAP_H);
+        state.minScale = state.fitScale * 1.0;
+        state.maxScale = state.fitScale * 18.0;
+      }
+
+      /** Xəritənin ekrandan tam itməməsi üçün yumşaq sərhəd qorunması */
+      function clampPan() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const w = MAP_W * state.scale;
+        const h = MAP_H * state.scale;
+        const marginX = Math.min(vw * 0.42, w * 0.45);
+        const marginY = Math.min(vh * 0.42, h * 0.45);
+        state.tx = Math.max(vw - w - marginX, Math.min(marginX, state.tx));
+        state.ty = Math.max(vh - h - marginY, Math.min(marginY, state.ty));
+      }
+
+      /** Transformasiyanı 60fps requestAnimationFrame ilə tətbiq edir */
+      function scheduleRender() {
+        if (state.rafPending) return;
+        state.rafPending = true;
+        requestAnimationFrame(renderViewport);
+      }
+
+      function renderViewport() {
+        state.rafPending = false;
+        clampPan();
+
+        el.viewport.setAttribute(
+          'transform',
+          `translate(${state.tx.toFixed(2)}, ${state.ty.toFixed(2)}) scale(${state.scale.toFixed(5)})`
+        );
+
+        // Yaxınlaşdıqca marker və yazılar avtomatik mütənasib kiçilir: 1 / Math.pow(zoom, 0.78)
+        const zoom = Math.max(1, state.scale / state.fitScale);
+        const localScale = (1 / state.fitScale) * (1 / Math.pow(zoom, 0.78));
+        const scAttr = `scale(${localScale.toFixed(4)})`;
+
+        markerMap.forEach(({ scaler }) => {
+          scaler.setAttribute('transform', scAttr);
+        });
+      }
+
+      function cancelAnim() {
+        if (state.animId) {
+          cancelAnimationFrame(state.animId);
+          state.animId = null;
+        }
+      }
+
+      function animateTo(targetTx, targetTy, targetScale, duration = 460) {
+        cancelAnim();
+        const sTx = state.tx, sTy = state.ty, sSc = state.scale;
+        const t0 = performance.now();
+
+        function step(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          state.tx = sTx + (targetTx - sTx) * ease;
+          state.ty = sTy + (targetTy - sTy) * ease;
+          state.scale = sSc + (targetScale - sSc) * ease;
+          renderViewport();
+          if (p < 1) state.animId = requestAnimationFrame(step);
+          else state.animId = null;
+        }
+        state.animId = requestAnimationFrame(step);
+      }
+
+      function resetToWorld(animate = false) {
+        const targetScale = state.fitScale;
+        const targetTx = (window.innerWidth - MAP_W * targetScale) / 2;
+        const targetTy = (window.innerHeight - MAP_H * targetScale) / 2;
+        setActiveRegionChip('dunya');
+        if (animate) {
+          animateTo(targetTx, targetTy, targetScale, 440);
+        } else {
+          cancelAnim();
+          state.scale = targetScale;
+          state.tx = targetTx;
+          state.ty = targetTy;
+          renderViewport();
+        }
+      }
+
+      function flyToLatLon(lat, lon, zoomFactor, duration = 520) {
+        const [wx, wy] = project(lat, lon);
+        const targetScale = Math.max(state.minScale, Math.min(state.maxScale, state.fitScale * zoomFactor));
+        const targetTx = window.innerWidth / 2 - wx * targetScale;
+        const targetTy = window.innerHeight / 2 - wy * targetScale;
+        animateTo(targetTx, targetTy, targetScale, duration);
+      }
+
+      function smoothZoomAtPoint(clientX, clientY, factor, duration = 300) {
+        const targetScale = Math.max(state.minScale, Math.min(state.maxScale, state.scale * factor));
+        const ratio = targetScale / state.scale;
+        const targetTx = clientX - (clientX - state.tx) * ratio;
+        const targetTy = clientY - (clientY - state.ty) * ratio;
+        animateTo(targetTx, targetTy, targetScale, duration);
+      }
+
+      /* =======================================================================
+       * 9. GOOGLE MAPS SƏVİYYƏSİNDƏ SENSOR (TOUCH) VƏ SİÇAN İDARƏETMƏSİ
+       * - İki barmaqla fokus nöqtəsinə dəqiq pinch-zoom + eyni anda pan
+       * - 2 barmaqdan 1 barmağa keçid zamanı sıfır sıçrayış
+       * - İkiqat toxunuş (double-tap) ilə toxunulan nöqtəyə hamar zoom
+       * - Markerlərdə stopPropagation YOXDUR: hərəkət < 8px olarsa klik sayılır
+       * ======================================================================= */
+      function dismissHint() {
+        if (!el.gestureHint.classList.contains('hide')) {
+          el.gestureHint.classList.add('hide');
+        }
+        clearTimeout(hintTimer);
+      }
+
+      function initGestures() {
+        let mode = 'none'; // 'none' | 'pan' | 'pinch'
+        let startX = 0, startY = 0;
+        let startTx = 0, startTy = 0;
+        let movedDist = 0;
+        let hadMultiTouch = false;
+        let tapMarkerEl = null;
+
+        // Pinch başlanğıc lövbəri (dünya koordinatında)
+        let pinchDist0 = 1;
+        let pinchScale0 = 1;
+        let anchorWX = 0;
+        let anchorWY = 0;
+
+        // İkiqat toxunuş izləyicisi
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+        let lastTouchTs = 0;
+
+        function beginSingleTouch(t, target) {
+          mode = 'pan';
+          startX = t.clientX;
+          startY = t.clientY;
+          startTx = state.tx;
+          startTy = state.ty;
+          movedDist = 0;
+          tapMarkerEl = target ? target.closest('.sea-marker') : null;
+        }
+
+        function beginPinch(t0, t1) {
+          mode = 'pinch';
+          hadMultiTouch = true;
+          tapMarkerEl = null;
+          const midX = (t0.clientX + t1.clientX) / 2;
+          const midY = (t0.clientY + t1.clientY) / 2;
+          pinchDist0 = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          pinchScale0 = state.scale;
+          anchorWX = (midX - state.tx) / state.scale;
+          anchorWY = (midY - state.ty) / state.scale;
+        }
+
+        // --- TOUCHSTART ({ passive: false }) ---
+        el.stage.addEventListener('touchstart', (e) => {
+          lastTouchTs = Date.now();
+          dismissHint();
+          cancelAnim();
+
+          if (e.touches.length === 1) {
+            hadMultiTouch = false;
+            beginSingleTouch(e.touches[0], e.target);
+          } else if (e.touches.length >= 2) {
+            e.preventDefault();
+            beginPinch(e.touches[0], e.touches[1]);
+          }
+        }, { passive: false });
+
+        // --- TOUCHMOVE ({ passive: false }) ---
+        el.stage.addEventListener('touchmove', (e) => {
+          e.preventDefault(); // Brauzerin səhifə sürüşdürməsini və yerli zoom-unu tam blokla
+          lastTouchTs = Date.now();
+
+          if (e.touches.length === 1 && mode === 'pan') {
+            const t = e.touches[0];
+            const dx = t.clientX - startX;
+            const dy = t.clientY - startY;
+            movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+            state.tx = startTx + dx;
+            state.ty = startTy + dy;
+            scheduleRender();
+          } else if (e.touches.length >= 2) {
+            const t0 = e.touches[0];
+            const t1 = e.touches[1];
+            if (mode !== 'pinch') {
+              beginPinch(t0, t1);
+              return;
+            }
+            const midX = (t0.clientX + t1.clientX) / 2;
+            const midY = (t0.clientY + t1.clientY) / 2;
+            const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+            const nextScale = Math.max(state.minScale, Math.min(state.maxScale, pinchScale0 * (dist / pinchDist0)));
+
+            // Dəqiq iki barmağın ortasına zoom + eyni anda iki barmaqla sürüşdürmə
+            state.scale = nextScale;
+            state.tx = midX - anchorWX * nextScale;
+            state.ty = midY - anchorWY * nextScale;
+            scheduleRender();
+          }
+        }, { passive: false });
+
+        // --- TOUCHEND & TOUCHCANCEL ({ passive: false }) ---
+        function onTouchEnd(e) {
+          lastTouchTs = Date.now();
+
+          // 2 barmaqdan 1 barmağa keçid — qəfil sıçrama olmadan qalan barmaqdan davam et
+          if (e.touches.length === 1) {
+            beginSingleTouch(e.touches[0], null);
+            movedDist = 999; // Pinch sonrası təsadüfi klik sayılmasın
+            return;
+          }
+          if (e.touches.length >= 2) {
+            beginPinch(e.touches[0], e.touches[1]);
+            return;
+          }
+
+          // Bütün barmaqlar qalxdı
+          if (!hadMultiTouch && mode === 'pan' && movedDist < 8) {
+            e.preventDefault(); // Gecikmiş sintetik mouse click-in qarşısını al
+            const changed = e.changedTouches && e.changedTouches[0];
+            const endX = changed ? changed.clientX : startX;
+            const endY = changed ? changed.clientY : startY;
+
+            if (tapMarkerEl) {
+              lastTapTime = 0;
+              handleMarkerTap(Number(tapMarkerEl.getAttribute('data-id')));
+            } else {
+              const now = Date.now();
+              if (now - lastTapTime < 310 && Math.hypot(endX - lastTapX, endY - lastTapY) < 34) {
+                // İkiqat toxunuş (double-tap) -> toxunulan nöqtəyə hamar yaxınlaşdır
+                lastTapTime = 0;
+                const zoomStep = state.scale / state.fitScale > 12 ? 1.5 : 2.3;
+                smoothZoomAtPoint(endX, endY, zoomStep, 300);
+              } else {
+                lastTapTime = now;
+                lastTapX = endX;
+                lastTapY = endY;
+                closeSeaCard();
+              }
+            }
+          }
+
+          mode = 'none';
+          hadMultiTouch = false;
+          tapMarkerEl = null;
+        }
+
+        el.stage.addEventListener('touchend', onTouchEnd, { passive: false });
+        el.stage.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+        // iOS Safari daxili gesture hadisələrini blokla
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) => {
+          el.stage.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+        });
+
+        // --- KOMPÜTER: SİÇANLA SÜRÜŞDÜRMƏ, TƏKƏR VƏ TOUCHPAD PINCH ---
+        let mouseDown = false;
+        let mStartX = 0, mStartY = 0, mStartTx = 0, mStartTy = 0, mMoved = 0;
+        let mTargetMarker = null;
+
+        el.stage.addEventListener('mousedown', (e) => {
+          if (e.button !== 0 || Date.now() - lastTouchTs < 500) return;
+          dismissHint();
+          cancelAnim();
+          mouseDown = true;
+          mStartX = e.clientX;
+          mStartY = e.clientY;
+          mStartTx = state.tx;
+          mStartTy = state.ty;
+          mMoved = 0;
+          mTargetMarker = e.target.closest('.sea-marker');
+          el.stage.classList.add('is-grabbing');
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!mouseDown) return;
+          const dx = e.clientX - mStartX;
+          const dy = e.clientY - mStartY;
+          mMoved = Math.max(mMoved, Math.hypot(dx, dy));
+          state.tx = mStartTx + dx;
+          state.ty = mStartTy + dy;
+          scheduleRender();
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!mouseDown) return;
+          mouseDown = false;
+          el.stage.classList.remove('is-grabbing');
+          if (mMoved < 8) {
+            if (mTargetMarker) {
+              handleMarkerTap(Number(mTargetMarker.getAttribute('data-id')));
+            } else {
+              closeSeaCard();
+            }
+          }
+          mTargetMarker = null;
+        });
+
+        el.stage.addEventListener('dblclick', (e) => {
+          if (Date.now() - lastTouchTs < 500 || e.target.closest('.sea-marker')) return;
+          smoothZoomAtPoint(e.clientX, e.clientY, 2.2, 300);
+        });
+
+        // Siçan təkəri + Noutbuk touchpad pinch (ctrlKey)
+        el.stage.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          dismissHint();
+          cancelAnim();
+
+          let factor;
+          if (e.ctrlKey) {
+            // Touchpad iki barmaqla pinch
+            factor = Math.exp(-e.deltaY * 0.012);
+          } else {
+            const norm = e.deltaMode === 1 ? e.deltaY * 26 : e.deltaY;
+            factor = Math.exp(-norm * 0.0018);
+          }
+          factor = Math.max(0.72, Math.min(1.38, factor));
+
+          const nextScale = Math.max(state.minScale, Math.min(state.maxScale, state.scale * factor));
+          const ratio = nextScale / state.scale;
+          state.tx = e.clientX - (e.clientX - state.tx) * ratio;
+          state.ty = e.clientY - (e.clientY - state.ty) * ratio;
+          state.scale = nextScale;
+          scheduleRender();
+        }, { passive: false });
+      }
+
+      /* =======================================================================
+       * 10. İŞARƏYƏ TOXUNMA VƏ DƏNİZ MƏLUMAT KARTI
+       * ======================================================================= */
+      function handleMarkerTap(seaId) {
+        const entry = markerMap.get(seaId);
+        if (!entry) return;
+        if (state.quiz.active) {
+          handleQuizPick(entry.sea);
+        } else {
+          openSeaCard(seaId);
+        }
+      }
+
+      function openSeaCard(seaId) {
+        const entry = markerMap.get(seaId);
+        if (!entry) return;
+
+        if (state.selectedSeaId !== null && markerMap.has(state.selectedSeaId)) {
+          markerMap.get(state.selectedSeaId).group.classList.remove('is-selected');
+        }
+        state.selectedSeaId = seaId;
+        entry.group.classList.add('is-selected');
+
+        const s = entry.sea;
+        const info = TYPE_INFO[s.type];
+
+        el.cardTitle.textContent = s.name;
+        el.cardType.innerHTML = `<i style="background:${info.cssVar};"></i>${info.label}`;
+        el.cardType.style.background = info.bg;
+        el.cardType.style.color = state.theme === 'tund' ? info.cssVar : info.color;
+
+        el.cardOcean.innerHTML = `
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color:var(--accent);flex-shrink:0;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 000 18M12.5 3a17 17 0 010 18" />
+          </svg>
+          <span>${s.oceanLabel}</span>
+        `;
+
+        if (s.sub) {
+          el.cardSub.textContent = s.sub;
+          el.cardSub.classList.add('show');
+        } else {
+          el.cardSub.classList.remove('show');
+        }
+
+        dismissHint();
+        el.seaCard.classList.add('show');
+      }
+
+      function closeSeaCard() {
+        if (state.selectedSeaId !== null && markerMap.has(state.selectedSeaId)) {
+          markerMap.get(state.selectedSeaId).group.classList.remove('is-selected');
+        }
+        state.selectedSeaId = null;
+        el.seaCard.classList.remove('show');
+      }
+
+      /* =======================================================================
+       * 11. FİLTRLƏR, ADLARIN GİZLƏDİLMƏSİ, TEMALAR VƏ MENYU
+       * ======================================================================= */
+      function getFilteredSeas() {
+        return SEAS.filter((s) =>
+          (state.typeFilter === 'all' || s.type === state.typeFilter) &&
+          (state.oceanFilter === 'all' || s.ocean === state.oceanFilter)
+        );
+      }
+
+      function applyFilters() {
+        let count = 0;
+        markerMap.forEach(({ group, sea }) => {
+          const ok =
+            (state.typeFilter === 'all' || sea.type === state.typeFilter) &&
+            (state.oceanFilter === 'all' || sea.ocean === state.oceanFilter);
+          group.style.display = ok ? '' : 'none';
+          if (ok) count++;
+        });
+
+        if (state.selectedSeaId !== null) {
+          const cur = markerMap.get(state.selectedSeaId);
+          if (cur && cur.group.style.display === 'none') closeSeaCard();
+        }
+
+        el.countSummary.textContent = `${count} dəniz göstərilir`;
+        const hasFilter = state.typeFilter !== 'all' || state.oceanFilter !== 'all';
+        el.filterDot.classList.toggle('show', hasFilter);
+
+        // Dinamik sayğaclar
+        ['daxili', 'kenar', 'adalararasi'].forEach((t) => {
+          const n = SEAS.filter((s) => s.type === t && (state.oceanFilter === 'all' || s.ocean === state.oceanFilter)).length;
+          const node = document.getElementById(`num-${t}`);
+          if (node) node.textContent = n;
+        });
+        ['sakit', 'atlantik', 'hind', 'simal_buzlu'].forEach((o) => {
+          const n = SEAS.filter((s) => s.ocean === o && (state.typeFilter === 'all' || s.type === state.typeFilter)).length;
+          const node = document.getElementById(`num-${o}`);
+          if (node) node.textContent = n;
+        });
+      }
+
+      function setLabelsHidden(hidden) {
+        state.labelsHidden = hidden;
+        document.body.classList.toggle('labels-hidden', hidden);
+
+        if (hidden) {
+          el.labelsText.textContent = 'Adları göstər';
+          el.btnLabels.classList.add('is-active-blue');
+          el.eyeSlot.innerHTML = `<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`;
+          closeSeaCard();
+        } else {
+          el.labelsText.textContent = 'Adları gizlət';
+          el.btnLabels.classList.remove('is-active-blue');
+          el.eyeSlot.innerHTML = `<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" style="color:var(--accent);"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"/></svg>`;
+        }
+      }
+
+      function setSheetOpen(open) {
+        state.sheetOpen = open;
+        el.sheet.classList.toggle('show', open);
+        el.backdrop.classList.toggle('show', open);
+      }
+
+      function setTheme(theme) {
+        state.theme = theme;
+        document.body.classList.remove('theme-fiziki', 'theme-kontur', 'theme-tund');
+        document.body.classList.add(`theme-${theme}`);
+        el.themeBtns.forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-theme') === theme));
+        if (state.selectedSeaId !== null) openSeaCard(state.selectedSeaId);
+      }
+
+      function setActiveRegionChip(key) {
+        state.activeRegion = key;
+        el.regionBtns.forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-region') === key));
+      }
+
+      function showToast(msg, ms = 2400) {
+        clearTimeout(toastTimer);
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
+      }
+
+      /* =======================================================================
+       * 12. ÖZÜNÜ YOXLA (SINAQ) REJİMİ
+       * ======================================================================= */
+      function shuffle(list) {
+        const a = list.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function clearQuizMarks() {
+        markerMap.forEach(({ group }) => group.classList.remove('quiz-done', 'quiz-ok', 'quiz-err', 'is-pulsing'));
+      }
+
+      function startQuiz() {
+        const pool = getFilteredSeas();
+        if (!pool.length) {
+          showToast('Sınaq üçün ən azı 1 dəniz seçilməlidir.');
+          return;
+        }
+        clearTimeout(quizTimer);
+        closeSeaCard();
+        setSheetOpen(false);
+        dismissHint();
+
+        const q = state.quiz;
+        q.savedLabelsHidden = state.labelsHidden;
+        q.active = true;
+        q.queue = shuffle(pool);
+        q.index = 0;
+        q.correct = 0;
+        q.answered = 0;
+        q.attempts = 0;
+        q.locked = false;
+        q.pulsingId = null;
+
+        document.body.classList.add('quiz-active');
+        setLabelsHidden(true);
+        clearQuizMarks();
+
+        el.btnQuiz.classList.add('is-active-green');
+        el.quizBtnText.textContent = 'Sınağı bitir';
+        el.quizBar.classList.add('show');
+        el.quizActiveView.style.display = '';
+        el.quizFinishView.classList.remove('show');
+        nextQuestion();
+      }
+
+      function stopQuiz() {
+        clearTimeout(quizTimer);
+        state.quiz.active = false;
+        state.quiz.locked = false;
+        document.body.classList.remove('quiz-active');
+        clearQuizMarks();
+
+        el.quizBar.classList.remove('show');
+        el.btnQuiz.classList.remove('is-active-green');
+        el.quizBtnText.textContent = 'Özünü yoxla';
+        setLabelsHidden(state.quiz.savedLabelsHidden);
+      }
+
+      function setFeedback(text, kind) {
+        el.quizFeedback.textContent = text;
+        el.quizFeedback.className = `quiz-feedback show ${kind}`;
+      }
+
+      function nextQuestion() {
+        const q = state.quiz;
+        if (q.pulsingId && markerMap.has(q.pulsingId)) {
+          markerMap.get(q.pulsingId).group.classList.remove('is-pulsing');
+          q.pulsingId = null;
+        }
+
+        if (q.index >= q.queue.length) {
+          const total = q.queue.length;
+          const pct = Math.round((q.correct / total) * 100);
+          el.quizActiveView.style.display = 'none';
+          el.quizFinishView.classList.add('show');
+          el.quizSummary.textContent = `${total} dənizdən ${q.correct} dənizini ilk cəhddə tapdınız (${pct}%).`;
+          return;
+        }
+
+        q.attempts = 0;
+        q.locked = false;
+        const t = q.queue[q.index];
+        el.quizTarget.textContent = t.name;
+        el.quizScore.textContent = `Xal: ${q.correct} / ${q.answered}`;
+        el.quizStep.textContent = `${q.index + 1} / ${q.queue.length}`;
+        el.quizFeedback.className = 'quiz-feedback';
+      }
+
+      function handleQuizPick(picked) {
+        const q = state.quiz;
+        if (!q.active || q.locked || q.index >= q.queue.length) return;
+        const target = q.queue[q.index];
+        const entry = markerMap.get(picked.id);
+
+        if (picked.id === target.id) {
+          q.locked = true;
+          q.answered += 1;
+          if (q.attempts === 0) q.correct += 1;
+
+          if (entry) {
+            entry.group.classList.remove('is-pulsing', 'quiz-err');
+            entry.group.classList.add('quiz-ok');
+          }
+          el.quizScore.textContent = `Xal: ${q.correct} / ${q.answered}`;
+          setFeedback(
+            q.attempts === 0 ? `✓ Düzgün! "${target.name}" ilk cəhddə tapıldı.` : `✓ Düzgün! Bu, "${target.name}" idi.`,
+            'ok'
+          );
+
+          quizTimer = setTimeout(() => {
+            if (entry) {
+              entry.group.classList.remove('quiz-ok');
+              entry.group.classList.add('quiz-done');
+            }
+            q.index += 1;
+            nextQuestion();
+          }, 950);
+        } else {
+          q.attempts += 1;
+          if (entry) {
+            entry.group.classList.add('quiz-err');
+            setTimeout(() => entry.group.classList.remove('quiz-err'), 600);
+          }
+          setFeedback(`✗ Yanlış! Toxunduğunuz: ${picked.name}. Yenidən yoxlayın.`, 'err');
+        }
+      }
+
+      function triggerQuizHint() {
+        const q = state.quiz;
+        if (!q.active || q.locked || q.index >= q.queue.length) return;
+        const target = q.queue[q.index];
+        q.attempts += 1;
+
+        const entry = markerMap.get(target.id);
+        if (entry) {
+          entry.group.classList.add('is-pulsing');
+          q.pulsingId = target.id;
+        }
+        flyToLatLon(target.lat, target.lon, Math.max(3.2, state.scale / state.fitScale), 520);
+        setFeedback(`İpucu: ${target.oceanLabel} • ${TYPE_INFO[target.type].label}`, 'info');
+      }
+
+      function triggerQuizSkip() {
+        const q = state.quiz;
+        if (!q.active || q.locked || q.index >= q.queue.length) return;
+        q.locked = true;
+        q.answered += 1;
+        const target = q.queue[q.index];
+
+        const entry = markerMap.get(target.id);
+        if (entry) {
+          entry.group.classList.add('is-pulsing');
+          q.pulsingId = target.id;
+        }
+        el.quizScore.textContent = `Xal: ${q.correct} / ${q.answered}`;
+        setFeedback(`Cavab: ${target.name} (${target.oceanLabel})`, 'info');
+        flyToLatLon(target.lat, target.lon, Math.max(3.4, state.scale / state.fitScale), 500);
+
+        quizTimer = setTimeout(() => {
+          q.index += 1;
+          nextQuestion();
+        }, 1500);
+      }
+
+      /* =======================================================================
+       * 13. DÜYMƏ HADİSƏLƏRİ VƏ BAŞLATMA
+       * ======================================================================= */
+      function bindUI() {
+        el.btnLabels.addEventListener('click', () => {
+          if (state.quiz.active) {
+            showToast('Sınaq zamanı adlar gizli qalır.');
+            return;
+          }
+          setLabelsHidden(!state.labelsHidden);
+        });
+
+        el.btnQuiz.addEventListener('click', () => (state.quiz.active ? stopQuiz() : startQuiz()));
+        el.btnQuizHint.addEventListener('click', triggerQuizHint);
+        el.btnQuizSkip.addEventListener('click', triggerQuizSkip);
+        el.btnQuizClose.addEventListener('click', stopQuiz);
+        el.btnQuizDone.addEventListener('click', stopQuiz);
+        el.btnQuizAgain.addEventListener('click', startQuiz);
+
+        el.btnOptions.addEventListener('click', () => setSheetOpen(!state.sheetOpen));
+        el.btnCloseSheet.addEventListener('click', () => setSheetOpen(false));
+        el.backdrop.addEventListener('click', () => setSheetOpen(false));
+        el.btnCloseCard.addEventListener('click', closeSeaCard);
+
+        // Növ filtri
+        el.typeBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.typeFilter = btn.getAttribute('data-type');
+            el.typeBtns.forEach((b) => b.classList.toggle('is-on', b === btn));
+            applyFilters();
+            if (state.quiz.active) {
+              if (getFilteredSeas().length) startQuiz();
+              else stopQuiz();
+            }
+          });
+        });
+
+        // Okean filtri
+        el.oceanBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.oceanFilter = btn.getAttribute('data-ocean');
+            el.oceanBtns.forEach((b) => b.classList.toggle('is-on', b === btn));
+            applyFilters();
+            if (state.quiz.active) {
+              if (getFilteredSeas().length) startQuiz();
+              else stopQuiz();
+            }
+          });
+        });
+
+        // Çətin rejim
+        el.chkUniform.addEventListener('change', () => {
+          state.uniformColor = el.chkUniform.checked;
+          document.body.classList.toggle('uniform-color', state.uniformColor);
+        });
+
+        // Tema seçimi
+        el.themeBtns.forEach((btn) => {
+          btn.addEventListener('click', () => setTheme(btn.getAttribute('data-theme')));
+        });
+
+        // Sürətli bölgəyə keçid
+        el.regionBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-region');
+            const reg = REGIONS[key];
+            if (!reg) return;
+            setActiveRegionChip(key);
+            if (key === 'dunya') resetToWorld(true);
+            else flyToLatLon(reg.lat, reg.lon, reg.zoom, 540);
+            if (window.innerWidth <= 640) setSheetOpen(false);
+          });
+        });
+
+        // Xəritəni sıfırla
+        el.btnResetMap.addEventListener('click', () => {
+          resetToWorld(true);
+          if (window.innerWidth <= 640) setSheetOpen(false);
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeSeaCard();
+            setSheetOpen(false);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          const zoomRatio = state.scale / state.fitScale;
+          computeFitScale();
+          state.scale = Math.max(state.minScale, Math.min(state.maxScale, state.fitScale * zoomRatio));
+          if (zoomRatio <= 1.02) resetToWorld(false);
+          else renderViewport();
+        });
+      }
+
+      function init() {
+        const outline = buildGlobeOutline();
+        el.globeClipPath.setAttribute('d', outline);
+        el.globeOcean.setAttribute('d', outline);
+
+        renderGraticule();
+        renderOfflineLand();
+        buildMarkers();
+
+        computeFitScale();
+        resetToWorld(false);
+        initGestures();
+        bindUI();
+
+        setLabelsHidden(false);
+        applyFilters();
+
+        // İlk açılış ipucunu 3.5 saniyə sonra səlis gizlət
+        hintTimer = setTimeout(dismissHint, 3500);
+
+        // İnternet aktivdirsə Natural Earth konturlarını arxa planda zərifcə yüklə
+        loadNaturalEarth();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dünya Yarımadaları — İnteraktiv Xəritə və Yarış</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #aadaff;
+    }
+
+    /* Üst panel */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 6px 8px;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+      max-width: 96vw;
+    }
+    .btn {
+      border: none;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.primary { background: #2563eb; color: #fff; }
+    .btn.active { background: #0f172a; color: #fff; }
+    .btn.quiz-active { background: #dc2626; color: #fff; }
+    .btn.sm { font-size: 12px; padding: 6px 10px; }
+
+    /* Açılan seçimlər paneli */
+    .panel {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      width: 350px;
+      max-width: 94vw;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      display: none;
+      max-height: 76vh;
+      overflow-y: auto;
+    }
+    .panel.open { display: block; }
+    .panel-section { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .panel-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.selected {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Yarış (Özünü yoxla) paneli */
+    .quiz-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      padding: 12px 15px;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      width: 340px;
+      max-width: 94vw;
+      text-align: center;
+    }
+    .quiz-bar.open { display: flex; }
+    .quiz-top-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .quiz-top-meta b { color: #f8fafc; }
+    .quiz-question { font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .quiz-question span { color: #38bdf8; }
+    .quiz-hint-text { font-size: 12px; color: #fde047; min-height: 16px; }
+    .quiz-feedback { font-size: 13px; font-weight: 600; min-height: 18px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .quiz-actions { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+    .qbtn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .qbtn:active { transform: scale(0.96); }
+    .qbtn.restart { background: #2563eb; border-color: #2563eb; }
+
+    /* Marker və etiketlər */
+    .pen-marker {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease;
+    }
+    .pen-marker:hover { transform: scale(1.28); }
+    .pen-label {
+      background: rgba(255, 255, 255, 0.93);
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      white-space: nowrap;
+    }
+    .leaflet-tooltip-top:before,
+    .leaflet-tooltip-bottom:before,
+    .leaflet-tooltip-left:before,
+    .leaflet-tooltip-right:before { display: none; }
+
+    .popup-box { text-align: center; padding: 2px 4px; min-width: 145px; }
+    .popup-name { font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+    .popup-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-bottom: 3px; }
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .tag.extra { background: #fef3c7; color: #92400e; }
+    .popup-note { font-size: 11px; color: #475569; margin-top: 3px; }
+
+    .count-badge {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 520px) {
+      .btn { font-size: 12px; padding: 7px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+  <div id="countBadge" class="count-badge">41 yarımada</div>
+
+  <!-- Üst düymələr -->
+  <div class="top-bar">
+    <button id="toggleNamesBtn" class="btn primary">Adları gizlət</button>
+    <button id="quizBtn" class="btn">Yarış (Özünü yoxla)</button>
+    <button id="menuBtn" class="btn">Seçimlər</button>
+  </div>
+
+  <!-- Seçimlər menyusu -->
+  <div id="optionsPanel" class="panel">
+    <div class="panel-section">
+      <div class="panel-title">Xəritə görünüşü</div>
+      <div class="chip-group" id="layerChips">
+        <button class="chip selected" data-layer="physical">Fiziki (Relyef)</button>
+        <button class="chip" data-layer="satellite">Peyk</button>
+        <button class="chip" data-layer="clean">Sadə (Adsız)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Siyahı seçimi</div>
+      <div class="chip-group" id="sourceChips">
+        <button class="chip selected" data-source="all">Hamısı (41)</button>
+        <button class="chip" data-source="core">Yalnız cədvəldəkilər (30)</button>
+        <button class="chip" data-source="extra">Əlavə olunanlar (11)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Rəngləndirmə</div>
+      <div class="chip-group" id="colorModeChips">
+        <button class="chip selected" data-cmode="continent">Materikə görə</button>
+        <button class="chip" data-cmode="same">Hamısı eyni (Çətin)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Materiklərə görə filtr</div>
+      <div class="chip-group" id="continentChips">
+        <button class="chip selected" data-cont="all">Hamısı</button>
+        <button class="chip" data-cont="Avrasiya"><span class="dot" style="background:#2563eb"></span>Avrasiya</button>
+        <button class="chip" data-cont="Afrika"><span class="dot" style="background:#d97706"></span>Afrika</button>
+        <button class="chip" data-cont="Şimali Amerika"><span class="dot" style="background:#16a34a"></span>Şimali Amerika</button>
+        <button class="chip" data-cont="Cənubi Amerika"><span class="dot" style="background:#9333ea"></span>Cənubi Amerika</button>
+        <button class="chip" data-cont="Avstraliya"><span class="dot" style="background:#e11d48"></span>Avstraliya</button>
+        <button class="chip" data-cont="Antarktida"><span class="dot" style="background:#0891b2"></span>Antarktida</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Yarışda sual sayı</div>
+      <div class="chip-group" id="quizCountChips">
+        <button class="chip selected" data-qcount="10">10 sual</button>
+        <button class="chip" data-qcount="20">20 sual</button>
+        <button class="chip" data-qcount="all">Seçilənlərin hamısı</button>
+      </div>
+    </div>
+
+    <div class="panel-section" style="display:flex; gap:6px;">
+      <button id="resetFiltersBtn" class="btn sm" style="flex:1;">Filtrləri sıfırla</button>
+      <button id="resetViewBtn" class="btn sm" style="flex:1;">Dünyaya qayıt</button>
+    </div>
+  </div>
+
+  <!-- Yarış (Özünü yoxla) paneli -->
+  <div id="quizBar" class="quiz-bar">
+    <div class="quiz-top-meta">
+      <div>Xal: <b id="qScore">0</b> | Seriya: <b id="qStreak">0</b></div>
+      <div>Vaxt: <b id="qTimer">00:00</b></div>
+    </div>
+    <div class="quiz-question">Xəritədə tap: <span id="quizTarget"></span></div>
+    <div class="quiz-hint-text" id="quizHint"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div class="quiz-top-meta" style="justify-content:center; gap:14px;">
+      <div>Düz: <b id="qRight" style="color:#4ade80;">0</b></div>
+      <div>Səhv: <b id="qWrong" style="color:#f87171;">0</b></div>
+      <div>Qalan: <b id="qLeft">0</b></div>
+    </div>
+    <div class="quiz-actions">
+      <button class="qbtn" id="hintBtn">İpucu</button>
+      <button class="qbtn" id="skipBtn">Göstər və keç</button>
+      <button class="qbtn restart" id="restartQuizBtn" style="display:none;">Yenidən başla</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // 41 yarımada (30 cədvəl + 11 əlavə)
+    const PENINSULAS = [
+      // === AVRASİYA (Cədvəldəkilər: 20) ===
+      { name: "Krım", cont: "Avrasiya", src: "core", note: "Qara və Azov dənizləri", lat: 45.3, lng: 34.4 },
+      { name: "Balkan", cont: "Avrasiya", src: "core", note: "Cənubi Avropa", lat: 42.0, lng: 22.0 },
+      { name: "Apennin", cont: "Avrasiya", src: "core", note: "Cənubi Avropa • İtaliya", lat: 42.5, lng: 13.0 },
+      { name: "Pireney", cont: "Avrasiya", src: "core", note: "Cənub-Qərbi Avropa", lat: 40.4, lng: -4.0 },
+      { name: "Yutlandiya", cont: "Avrasiya", src: "core", note: "Şimal və Baltik dənizləri", lat: 56.0, lng: 9.5 },
+      { name: "Skandinaviya", cont: "Avrasiya", src: "core", note: "Avropanın ən böyük yarımadası", lat: 63.0, lng: 14.0 },
+      { name: "Kola", cont: "Avrasiya", src: "core", note: "Barens və Ağ dənizlər", lat: 67.5, lng: 36.5 },
+      { name: "Yamal", cont: "Avrasiya", src: "core", note: "Kara dənizi • Qərbi Sibir", lat: 70.0, lng: 70.0 },
+      { name: "Qıdan", cont: "Avrasiya", src: "core", note: "Kara dənizi • Qərbi Sibir", lat: 70.5, lng: 78.5 },
+      { name: "Taymır", cont: "Avrasiya", src: "core", note: "Avrasiyanın ən şimal nöqtəsi (Çelyuskin)", lat: 74.5, lng: 100.0 },
+      { name: "Çukot", cont: "Avrasiya", src: "core", note: "Avrasiyanın ən şərq nöqtəsi (Dejnyov)", lat: 66.2, lng: 176.5 },
+      { name: "Kamçatka", cont: "Avrasiya", src: "core", note: "Oxot və Berinq dənizləri • Vulkanlar", lat: 56.0, lng: 160.0 },
+      { name: "Koreya", cont: "Avrasiya", src: "core", note: "Sarı və Yapon dənizləri", lat: 37.5, lng: 127.5 },
+      { name: "Hind-Çin", cont: "Avrasiya", src: "core", note: "Cənub-Şərqi Asiya", lat: 15.0, lng: 102.0 },
+      { name: "Malakka", cont: "Avrasiya", src: "core", note: "Avrasiyanın ən cənub nöqtəsi (Piay)", lat: 5.5, lng: 101.5 },
+      { name: "Hindistan", cont: "Avrasiya", src: "core", note: "Ərəbistan dənizi və Benqal körfəzi", lat: 19.0, lng: 78.0 },
+      { name: "Ərəbistan", cont: "Avrasiya", src: "core", note: "Dünyanın ən böyük yarımadası (~3 mln km²)", lat: 23.0, lng: 46.0 },
+      { name: "Sinay", cont: "Avrasiya", src: "core", note: "Aralıq və Qırmızı dənizlər", lat: 29.5, lng: 33.8 },
+      { name: "Anadolu", cont: "Avrasiya", src: "core", note: "Kiçik Asiya • Qara və Aralıq dənizləri", lat: 39.0, lng: 34.0 },
+      { name: "Taman", cont: "Avrasiya", src: "core", note: "Qara və Azov dənizləri • Kerç boğazı", lat: 45.2, lng: 37.0 },
+
+      // === AVRASİYA (Əlavə: 5) ===
+      { name: "Abşeron", cont: "Avrasiya", src: "extra", note: "Azərbaycan • Xəzər dənizi", lat: 40.45, lng: 50.05 },
+      { name: "Manqışlaq", cont: "Avrasiya", src: "extra", note: "Qazaxıstan • Xəzər dənizinin şərqi", lat: 44.3, lng: 51.5 },
+      { name: "Bretan", cont: "Avrasiya", src: "extra", note: "Fransa • Atlantik okeanı", lat: 48.2, lng: -3.0 },
+      { name: "Kanin", cont: "Avrasiya", src: "extra", note: "Barens və Ağ dənizlər", lat: 67.8, lng: 45.0 },
+      { name: "Peloponnes", cont: "Avrasiya", src: "extra", note: "Yunanıstanın cənubu • Aralıq dənizi", lat: 37.5, lng: 22.3 },
+
+      // === AFRİKA (Cədvəldəkilər: 1) ===
+      { name: "Somali", cont: "Afrika", src: "core", note: "Afrikanın ən böyük yarımadası (Afrika buynuzu)", lat: 7.0, lng: 46.5 },
+
+      // === ŞİMALİ AMERİKA (Cədvəldəkilər: 6) ===
+      { name: "Labrador", cont: "Şimali Amerika", src: "core", note: "Hudzon körfəzi və Atlantik okeanı", lat: 55.0, lng: -64.0 },
+      { name: "Florida", cont: "Şimali Amerika", src: "core", note: "Meksika körfəzi və Atlantik okeanı", lat: 28.0, lng: -81.5 },
+      { name: "Yukatan", cont: "Şimali Amerika", src: "core", note: "Meksika körfəzi və Karib dənizi", lat: 20.0, lng: -89.0 },
+      { name: "Kaliforniya", cont: "Şimali Amerika", src: "core", note: "Sakit okean və Kaliforniya körfəzi", lat: 27.5, lng: -113.0 },
+      { name: "Alyaska", cont: "Şimali Amerika", src: "core", note: "Berinq dənizi və Alyaska körfəzi", lat: 56.5, lng: -158.5 },
+      { name: "Butiya", cont: "Şimali Amerika", src: "core", note: "Şimali Amerikanın ən şimal nöqtəsi (Merçison)", lat: 70.5, lng: -94.5 },
+
+      // === ŞİMALİ AMERİKA (Əlavə: 3) ===
+      { name: "Yeni Şotlandiya", cont: "Şimali Amerika", src: "extra", note: "Kanada • Fandi körfəzi", lat: 45.0, lng: -63.5 },
+      { name: "Unqava", cont: "Şimali Amerika", src: "extra", note: "Labradorun şimal-qərbi", lat: 59.5, lng: -73.0 },
+      { name: "Melvill", cont: "Şimali Amerika", src: "extra", note: "Kanada Arktikası • Hudzon körfəzi", lat: 68.2, lng: -83.5 },
+
+      // === CƏNUBİ AMERİKA (Əlavə: 2) ===
+      { name: "Quaxira", cont: "Cənubi Amerika", src: "extra", note: "Cənubi Amerikanın ən şimal nöqtəsi (Qalinas)", lat: 11.8, lng: -71.8 },
+      { name: "Valdes", cont: "Cənubi Amerika", src: "extra", note: "Argentina • Atlantik sahili", lat: -42.5, lng: -63.9 },
+
+      // === AVSTRALİYA (Cədvəldəkilər: 2 + Əlavə: 1) ===
+      { name: "Arnemlend", cont: "Avstraliya", src: "core", note: "Avstraliyanın şimalı • Arafur dənizi", lat: -12.8, lng: 134.5 },
+      { name: "Keyp-York", cont: "Avstraliya", src: "core", note: "Avstraliyanın ən şimal nöqtəsi (York)", lat: -14.0, lng: 143.0 },
+      { name: "Eyr", cont: "Avstraliya", src: "extra", note: "Cənubi Avstraliya • Böyük Avstraliya körfəzi", lat: -33.6, lng: 135.8 },
+
+      // === ANTARKTİDA (Cədvəldəkilər: 1) ===
+      { name: "Antarktik yarımadası", cont: "Antarktida", src: "core", note: "Antarktidanın ən şimal nöqtəsi (Sifre)", lat: -66.0, lng: -63.0 }
+    ];
+
+    const CONT_COLORS = {
+      "Avrasiya": "#2563eb",
+      "Afrika": "#d97706",
+      "Şimali Amerika": "#16a34a",
+      "Cənubi Amerika": "#9333ea",
+      "Avstraliya": "#e11d48",
+      "Antarktida": "#0891b2"
+    };
+
+    // Xəritə (+ / - düymələri olmadan, tam sensor idarəetmə)
+    const map = L.map("map", {
+      center: [24, 15],
+      zoom: 2.3,
+      minZoom: 2,
+      maxZoom: 12,
+      zoomControl: false,
+      worldCopyJump: true,
+      touchZoom: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      dragging: true
+    });
+
+    const layers = {
+      physical: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 8, maxZoom: 12, attribution: "Esri"
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "Esri"
+      }),
+      clean: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "CARTO"
+      })
+    };
+
+    let activeLayer = layers.physical.addTo(map);
+
+    // Vəziyyət
+    let namesVisible = true;
+    let colorMode = "continent";
+    let selectedSource = "all";
+    let selectedCont = "all";
+    let quizCountSetting = "10";
+
+    let quizMode = false;
+    let quizQueue = [];
+    let currentTarget = null;
+    let qRight = 0, qWrong = 0, qScore = 0, qStreak = 0;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let markerEntries = [];
+
+    function getFilteredPeninsulas() {
+      return PENINSULAS.filter(p => {
+        if (selectedSource !== "all" && p.src !== selectedSource) return false;
+        if (selectedCont !== "all" && p.cont !== selectedCont) return false;
+        return true;
+      });
+    }
+
+    function getMarkerColor(p) {
+      if (colorMode === "same") return "#e11d48";
+      return CONT_COLORS[p.cont] || "#2563eb";
+    }
+
+    function createIcon(color) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="pen-marker" style="background:${color};"></div>`,
+        iconSize: [15, 15],
+        iconAnchor: [7.5, 7.5]
+      });
+    }
+
+    function renderMarkers() {
+      markerEntries.forEach(item => map.removeLayer(item.marker));
+      markerEntries = [];
+
+      const list = getFilteredPeninsulas();
+      document.getElementById("countBadge").textContent = `${list.length} yarımada`;
+
+      list.forEach(p => {
+        const marker = L.marker([p.lat, p.lng], {
+          icon: createIcon(getMarkerColor(p))
+        }).addTo(map);
+
+        marker.bindTooltip(p.name, {
+          permanent: namesVisible && !quizMode,
+          direction: "top",
+          offset: [0, -10],
+          className: "pen-label"
+        });
+
+        const extraTag = p.src === "extra" ? `<span class="tag extra">Əlavə</span>` : "";
+        marker.bindPopup(
+          `<div class="popup-box">
+            <div class="popup-name">${p.name}</div>
+            <div class="popup-tags">
+              <span class="tag">${p.cont}</span>
+              ${extraTag}
+            </div>
+            ${p.note ? `<div class="popup-note">${p.note}</div>` : ""}
+          </div>`
+        );
+
+        marker.on("click", () => {
+          if (quizMode && currentTarget) {
+            marker.closePopup();
+            handleQuizClick(p);
+          } else {
+            marker.openPopup();
+          }
+        });
+
+        markerEntries.push({ p, marker });
+      });
+    }
+
+    // Adları gizlət / göstər
+    const toggleNamesBtn = document.getElementById("toggleNamesBtn");
+    toggleNamesBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      namesVisible = !namesVisible;
+      toggleNamesBtn.textContent = namesVisible ? "Adları gizlət" : "Adları göstər";
+      toggleNamesBtn.classList.toggle("primary", namesVisible);
+      toggleNamesBtn.classList.toggle("active", !namesVisible);
+      renderMarkers();
+    });
+
+    // Seçimlər paneli
+    const menuBtn = document.getElementById("menuBtn");
+    const optionsPanel = document.getElementById("optionsPanel");
+    menuBtn.addEventListener("click", () => {
+      optionsPanel.classList.toggle("open");
+      menuBtn.classList.toggle("active", optionsPanel.classList.contains("open"));
+    });
+
+    map.on("click", () => {
+      if (optionsPanel.classList.contains("open")) {
+        optionsPanel.classList.remove("open");
+        menuBtn.classList.remove("active");
+      }
+    });
+
+    function setupChips(containerId, callback) {
+      const container = document.getElementById(containerId);
+      container.querySelectorAll(".chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll(".chip").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          callback(btn);
+        });
+      });
+    }
+
+    setupChips("layerChips", btn => {
+      map.removeLayer(activeLayer);
+      activeLayer = layers[btn.dataset.layer].addTo(map);
+    });
+
+    setupChips("sourceChips", btn => {
+      selectedSource = btn.dataset.source;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("colorModeChips", btn => {
+      colorMode = btn.dataset.cmode;
+      renderMarkers();
+    });
+
+    setupChips("continentChips", btn => {
+      selectedCont = btn.dataset.cont;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("quizCountChips", btn => {
+      quizCountSetting = btn.dataset.qcount;
+      if (quizMode) startQuiz();
+    });
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      selectedSource = "all";
+      selectedCont = "all";
+      ["sourceChips", "continentChips"].forEach(id => {
+        const chips = document.getElementById(id).querySelectorAll(".chip");
+        chips.forEach((c, idx) => c.classList.toggle("selected", idx === 0));
+      });
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      map.setView([24, 15], 2.3, { animate: true });
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+    });
+
+    // === YARIŞ (ÖZÜNÜ YOXLA) REJİMİ ===
+    const quizBtn = document.getElementById("quizBtn");
+    const quizBar = document.getElementById("quizBar");
+    const quizTargetEl = document.getElementById("quizTarget");
+    const quizHintEl = document.getElementById("quizHint");
+    const quizFeedbackEl = document.getElementById("quizFeedback");
+    const qRightEl = document.getElementById("qRight");
+    const qWrongEl = document.getElementById("qWrong");
+    const qLeftEl = document.getElementById("qLeft");
+    const qScoreEl = document.getElementById("qScore");
+    const qStreakEl = document.getElementById("qStreak");
+    const qTimerEl = document.getElementById("qTimer");
+    const hintBtn = document.getElementById("hintBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const restartQuizBtn = document.getElementById("restartQuizBtn");
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      elapsedSeconds = 0;
+      qTimerEl.textContent = "00:00";
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        qTimerEl.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startQuiz() {
+      const pool = getFilteredPeninsulas();
+      if (pool.length === 0) {
+        alert("Seçilmiş filtrlərə uyğun yarımada yoxdur. Filtrləri sıfırlayın.");
+        return;
+      }
+      quizMode = true;
+      qRight = 0; qWrong = 0; qScore = 0; qStreak = 0;
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const limit = quizCountSetting === "all" ? shuffled.length : Math.min(Number(quizCountSetting), shuffled.length);
+      quizQueue = shuffled.slice(0, limit);
+
+      quizBtn.textContent = "Yarışı bitir";
+      quizBtn.classList.add("quiz-active");
+      quizBar.classList.add("open");
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+
+      hintBtn.style.display = "inline-block";
+      skipBtn.style.display = "inline-block";
+      restartQuizBtn.style.display = "none";
+
+      startTimer();
+      renderMarkers();
+      nextQuestion();
+    }
+
+    function stopQuiz() {
+      quizMode = false;
+      currentTarget = null;
+      stopTimer();
+      quizBtn.textContent = "Yarış (Özünü yoxla)";
+      quizBtn.classList.remove("quiz-active");
+      quizBar.classList.remove("open");
+      renderMarkers();
+    }
+
+    function updateQuizStats() {
+      qRightEl.textContent = qRight;
+      qWrongEl.textContent = qWrong;
+      qScoreEl.textContent = qScore;
+      qStreakEl.textContent = qStreak;
+    }
+
+    function nextQuestion() {
+      updateQuizStats();
+      quizHintEl.textContent = "";
+      quizFeedbackEl.textContent = "";
+
+      if (quizQueue.length === 0) {
+        currentTarget = null;
+        stopTimer();
+        qLeftEl.textContent = "0";
+        const total = qRight + qWrong;
+        const acc = total ? Math.round((qRight / total) * 100) : 0;
+        quizTargetEl.textContent = "Yarış bitdi!";
+        quizFeedbackEl.innerHTML = `<span class="ok">Xal: ${qScore} • Dəqiqlik: ${acc}% • Vaxt: ${formatTime(elapsedSeconds)}</span>`;
+        hintBtn.style.display = "none";
+        skipBtn.style.display = "none";
+        restartQuizBtn.style.display = "inline-block";
+        return;
+      }
+
+      currentTarget = quizQueue.shift();
+      quizTargetEl.textContent = currentTarget.name;
+      qLeftEl.textContent = quizQueue.length + 1;
+    }
+
+    function handleQuizClick(clickedPen) {
+      if (!currentTarget) return;
+      if (clickedPen.name === currentTarget.name) {
+        qRight++;
+        qStreak++;
+        const bonus = qStreak >= 3 ? 5 : 0;
+        qScore += 10 + bonus;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="ok">Düzdür! +${10 + bonus} xal${bonus ? " (Seriya bonusu!)" : ""}</span>`;
+        setTimeout(nextQuestion, 650);
+      } else {
+        qWrong++;
+        qStreak = 0;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="err">Səhvdir — bu ${clickedPen.name} yarımadasıdır</span>`;
+      }
+    }
+
+    hintBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      const extra = currentTarget.note ? ` • ${currentTarget.note}` : "";
+      quizHintEl.textContent = `İpucu: ${currentTarget.cont}${extra}`;
+    });
+
+    skipBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      qWrong++;
+      qStreak = 0;
+      updateQuizStats();
+      const target = currentTarget;
+      const entry = markerEntries.find(e => e.p.name === target.name);
+      quizFeedbackEl.innerHTML = `<span class="err">Yeri göstərilir: ${target.name}</span>`;
+      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 4), { duration: 0.7 });
+      if (entry) {
+        setTimeout(() => entry.marker.openPopup(), 450);
+      }
+      currentTarget = null;
+      setTimeout(() => {
+        if (entry) entry.marker.closePopup();
+        if (quizMode) nextQuestion();
+      }, 1800);
+    });
+
+    restartQuizBtn.addEventListener("click", startQuiz);
+
+    quizBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      else startQuiz();
+    });
+
+    // İlk yükləmə
+    renderMarkers();
+  </script>
+</body>
+</html>

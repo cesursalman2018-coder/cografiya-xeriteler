@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<!-- saved from url=(0034)https://coral-calli-23.tiiny.site/ -->
+<html lang="az"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title data-id="th-modified">Dünya Körfəzləri — İnteraktiv Xəritə</title>
+
+  <style>
+    /* =========================================================================
+       1. RƏNG DƏYİŞƏNLƏRİ VƏ 3 XƏRİTƏ TEMASI (FİZİKİ / KONTUR / TÜND)
+       ========================================================================= */
+    :root {
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+      /* Okean rəngləri */
+      --c-sakit: #0ea5e9;        /* Sakit okean — Səma mavisi */
+      --c-atlantik: #6366f1;     /* Atlantik okean — İndiqo */
+      --c-hind: #f59e0b;         /* Hind okeanı — Kəhrəba */
+      --c-simal: #06b6d4;        /* Şimal Buzlu okean — Firuzəyi */
+      --c-uniform: #475569;      /* Çətin rejim — Neytral boz-mavi */
+
+      /* İnterfeys (şüşə effekti) */
+      --ui-bg: rgba(255, 255, 255, 0.88);
+      --ui-bg-solid: #ffffff;
+      --ui-border: rgba(15, 23, 42, 0.11);
+      --ui-text: #0f172a;
+      --ui-muted: #475569;
+      --ui-chip: rgba(15, 23, 42, 0.06);
+      --ui-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.55) inset;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --emerald: #059669;
+
+      /* Təhlükəsiz sahələr (mobil çərtik / alt xətt) */
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    body.theme-fiziki {
+      --bg-outer: #275c85;
+      --ocean-top: #79bce0;
+      --ocean-mid: #5397c4;
+      --ocean-bot: #316f9c;
+      --land-fill: #e3ebd2;
+      --land-stroke: #7b9470;
+      --grat-stroke: rgba(255, 255, 255, 0.22);
+      --grat-special: rgba(255, 255, 255, 0.42);
+      --globe-stroke: rgba(255, 255, 255, 0.44);
+      --label-text: #0f172a;
+      --label-halo: rgba(255, 255, 255, 0.94);
+      --label-bg: rgba(255, 255, 255, 0.88);
+      --label-border: rgba(15, 23, 42, 0.16);
+    }
+
+    body.theme-kontur {
+      --bg-outer: #cde6f7;
+      --ocean-top: #e8f5fe;
+      --ocean-mid: #d9eefc;
+      --ocean-bot: #cae5fa;
+      --land-fill: #ffffff;
+      --land-stroke: #475569;
+      --grat-stroke: rgba(51, 65, 85, 0.14);
+      --grat-special: rgba(51, 65, 85, 0.30);
+      --globe-stroke: rgba(71, 85, 105, 0.45);
+      --label-text: #0f172a;
+      --label-halo: rgba(255, 255, 255, 0.98);
+      --label-bg: rgba(255, 255, 255, 0.94);
+      --label-border: rgba(15, 23, 42, 0.22);
+    }
+
+    body.theme-tund {
+      --bg-outer: #06101e;
+      --ocean-top: #10243f;
+      --ocean-mid: #0c1b31;
+      --ocean-bot: #081224;
+      --land-fill: #1e293b;
+      --land-stroke: #475569;
+      --grat-stroke: rgba(148, 163, 184, 0.13);
+      --grat-special: rgba(148, 163, 184, 0.28);
+      --globe-stroke: rgba(148, 163, 184, 0.35);
+      --label-text: #f8fafc;
+      --label-halo: rgba(15, 23, 42, 0.96);
+      --label-bg: rgba(15, 23, 42, 0.88);
+      --label-border: rgba(255, 255, 255, 0.22);
+
+      --c-sakit: #38bdf8;
+      --c-atlantik: #818cf8;
+      --c-hind: #fbbf24;
+      --c-simal: #22d3ee;
+      --c-uniform: #94a3b8;
+
+      --ui-bg: rgba(15, 23, 42, 0.88);
+      --ui-bg-solid: #0f172a;
+      --ui-border: rgba(148, 163, 184, 0.22);
+      --ui-text: #f1f5f9;
+      --ui-muted: #94a3b8;
+      --ui-chip: rgba(148, 163, 184, 0.14);
+      --ui-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(148, 163, 184, 0.18) inset;
+    }
+
+    /* =========================================================================
+       2. TAM EKRAN (100vw x 100vh) VƏ SENSOR QORUMASI
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: var(--font);
+      background-color: var(--bg-outer);
+      color: var(--ui-text);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    #mapStage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      background: radial-gradient(ellipse at 50% 48%, var(--ocean-mid) 0%, var(--bg-outer) 100%);
+      cursor: grab;
+    }
+
+    #mapStage.is-grabbing {
+      cursor: grabbing;
+    }
+
+    #mapSvg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* =========================================================================
+       3. VEKTOR XƏRİTƏ QATLARI VƏ MARKERLƏR
+       ========================================================================= */
+    .globe-ocean {
+      fill: url(#oceanGrad);
+      stroke: var(--globe-stroke);
+      stroke-width: 1.4;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .grat-line {
+      fill: none;
+      stroke: var(--grat-stroke);
+      stroke-width: 0.7;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .grat-special {
+      fill: none;
+      stroke: var(--grat-special);
+      stroke-width: 0.95;
+      stroke-dasharray: 5 4;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .land-path {
+      fill: var(--land-fill);
+      stroke: var(--land-stroke);
+      stroke-width: 0.95;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+      transition: fill 0.25s ease, stroke 0.25s ease;
+    }
+
+    /* Körfəz işarələri */
+    .gulf-marker {
+      cursor: pointer;
+    }
+
+    .gulf-hit {
+      fill: transparent;
+      pointer-events: all;
+    }
+
+    .gulf-dot {
+      stroke: #ffffff;
+      stroke-width: 2.1;
+      filter: drop-shadow(0 2px 3.5px rgba(15, 23, 42, 0.42));
+      transition: r 0.14s ease, fill 0.18s ease, stroke-width 0.14s ease, opacity 0.18s ease;
+    }
+
+    body.uniform-color .gulf-dot {
+      fill: var(--c-uniform) !important;
+    }
+
+    .gulf-marker.is-selected .gulf-dot {
+      r: 8.6;
+      stroke-width: 2.8;
+    }
+
+    /* Quiz rejimində rəng reaksiyaları */
+    .gulf-marker.quiz-done .gulf-dot {
+      fill: #16a34a !important;
+      opacity: 0.62;
+    }
+
+    .gulf-marker.quiz-ok .gulf-dot {
+      fill: #22c55e !important;
+      r: 9.5;
+      stroke: #ffffff;
+      stroke-width: 3;
+    }
+
+    .gulf-marker.quiz-err .gulf-dot {
+      fill: #ef4444 !important;
+      r: 9.5;
+      stroke: #fecaca;
+      stroke-width: 3;
+    }
+
+    /* Seçilmiş / ipucu zamanı nəbz halqası */
+    .gulf-ring {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 2.6;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .gulf-marker.is-selected .gulf-ring,
+    .gulf-marker.is-pulsing .gulf-ring {
+      animation: markerPulse 1.3s ease-out infinite;
+    }
+
+    .gulf-marker.is-pulsing .gulf-ring {
+      stroke: #f59e0b;
+    }
+
+    @keyframes markerPulse {
+      0% { r: 7; opacity: 0.95; stroke-width: 2.8; }
+      100% { r: 24; opacity: 0; stroke-width: 1; }
+    }
+
+    /* Yüksək kontrastlı ad etiketləri (halo + kapsul) */
+    .gulf-label {
+      pointer-events: none;
+    }
+
+    .gulf-label-bg {
+      fill: var(--label-bg);
+      stroke: var(--label-border);
+      stroke-width: 0.85;
+      filter: drop-shadow(0 1.5px 3px rgba(15, 23, 42, 0.22));
+    }
+
+    .gulf-label-txt {
+      fill: var(--label-text);
+      stroke: var(--label-halo);
+      stroke-width: 3px;
+      paint-order: stroke fill;
+      stroke-linejoin: round;
+      font-family: var(--font);
+      font-size: 10.5px;
+      font-weight: 700;
+      dominant-baseline: central;
+    }
+
+    body.labels-hidden .gulf-label,
+    body.quiz-active .gulf-label {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       4. ÜZƏN YIĞCAM ÜST PANEL (TƏK SƏTİRDƏ: BAŞLIQ + 3 DÜYMƏ)
+       ========================================================================= */
+    .glass {
+      background: var(--ui-bg);
+      border: 1px solid var(--ui-border);
+      color: var(--ui-text);
+      box-shadow: var(--ui-shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    #topBar {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: max-content;
+      max-width: calc(100vw - 14px);
+      pointer-events: none;
+    }
+
+    .title-badge {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      letter-spacing: -0.01em;
+    }
+
+    .title-badge .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .top-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .top-btn:active {
+      transform: scale(0.95);
+    }
+
+    .top-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .top-btn.is-active-blue {
+      background: var(--accent) !important;
+      border-color: var(--accent-dark) !important;
+      color: #ffffff !important;
+    }
+
+    .top-btn.is-active-green {
+      background: var(--emerald) !important;
+      border-color: #047857 !important;
+      color: #ffffff !important;
+    }
+
+    .filter-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: none;
+    }
+
+    .filter-dot.show {
+      display: inline-block;
+    }
+
+    /* Kiçik mobil ekranlarda (360px+) bütün 4 element tək sətrə rahat yerləşir */
+    @media (max-width: 520px) {
+      #topBar {
+        gap: 4px;
+      }
+      .title-badge {
+        height: 35px;
+        padding: 0 9px;
+        font-size: 11.5px;
+        gap: 4px;
+      }
+      .title-badge .badge-dot {
+        width: 6px;
+        height: 6px;
+      }
+      .top-btn {
+        height: 35px;
+        padding: 0 9px;
+        font-size: 11.5px;
+        gap: 4px;
+      }
+      .top-btn svg {
+        display: none;
+      }
+    }
+
+    @media (max-width: 370px) {
+      .title-badge, .top-btn {
+        padding: 0 7px;
+        font-size: 11px;
+      }
+    }
+
+    /* =========================================================================
+       5. ÖZÜNÜ YOXLA (SINAQ) PANELİ
+       ========================================================================= */
+    #quizBar {
+      position: fixed;
+      top: calc(56px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(420px, calc(100vw - 18px));
+      border-radius: 18px;
+      padding: 12px 14px;
+      display: none;
+    }
+
+    #quizBar.show {
+      display: block;
+    }
+
+    .quiz-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .quiz-stats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .stat-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 750;
+    }
+
+    .stat-ok {
+      background: rgba(16, 185, 129, 0.16);
+      color: #047857;
+    }
+    body.theme-tund .stat-ok { color: #34d399; }
+
+    .stat-err {
+      background: rgba(239, 68, 68, 0.15);
+      color: #dc2626;
+    }
+    body.theme-tund .stat-err { color: #f87171; }
+
+    .stat-left {
+      background: var(--ui-chip);
+      color: var(--ui-muted);
+    }
+
+    .quiz-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quiz-prompt-label {
+      font-size: 11.5px;
+      color: var(--ui-muted);
+      font-weight: 600;
+    }
+
+    .quiz-target {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-top: 1px;
+    }
+
+    .quiz-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      color: var(--ui-text);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .mini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .mini-btn.danger {
+      background: rgba(239, 68, 68, 0.13);
+      border-color: rgba(239, 68, 68, 0.28);
+      color: #dc2626;
+    }
+    body.theme-tund .mini-btn.danger { color: #f87171; }
+
+    .quiz-feedback {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 650;
+      display: none;
+    }
+
+    .quiz-feedback.show { display: block; }
+
+    .quiz-feedback.ok {
+      background: rgba(16, 185, 129, 0.16);
+      color: #047857;
+    }
+    body.theme-tund .quiz-feedback.ok { color: #34d399; }
+
+    .quiz-feedback.err {
+      background: rgba(239, 68, 68, 0.15);
+      color: #dc2626;
+    }
+    body.theme-tund .quiz-feedback.err { color: #f87171; }
+
+    .quiz-feedback.info {
+      background: rgba(245, 158, 11, 0.16);
+      color: #b45309;
+    }
+    body.theme-tund .quiz-feedback.info { color: #fbbf24; }
+
+    .quiz-finish {
+      text-align: center;
+      padding: 4px 0 2px;
+      display: none;
+    }
+
+    .quiz-finish.show { display: block; }
+
+    /* =========================================================================
+       6. KÖRFƏZ MƏLUMAT KARTI (İŞARƏYƏ TOXUNANDA AÇILIR)
+       ========================================================================= */
+    #gulfCard {
+      position: fixed;
+      bottom: calc(16px + var(--safe-bottom));
+      left: 50%;
+      transform: translate(-50%, 16px) scale(0.97);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      width: min(330px, calc(100vw - 24px));
+      border-radius: 18px;
+      padding: 13px 15px;
+      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #gulfCard.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .close-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: none;
+      background: var(--ui-chip);
+      color: var(--ui-muted);
+      font-size: 18px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 9px;
+    }
+
+    .ocean-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .ocean-badge i {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    /* =========================================================================
+       7. İLK AÇILIŞ SENSOR İPUCU VƏ TOAST BİLDİRİŞİ
+       ========================================================================= */
+    #gestureHint {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      pointer-events: none;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.80);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      opacity: 1;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    #gestureHint.hide {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+
+    #toast {
+      position: fixed;
+      bottom: calc(68px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      pointer-events: none;
+      padding: 9px 15px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #toast.show { opacity: 1; }
+
+    /* =========================================================================
+       8. SEÇİMLƏR MENYUSU (MOBİLDƏ ALT SƏHİFƏ / KOMPÜTERDƏ SAĞ PANEL)
+       ========================================================================= */
+    #sheetBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 32;
+      background: rgba(15, 23, 42, 0.36);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    #sheetBackdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #optionsSheet {
+      position: fixed;
+      z-index: 35;
+      top: calc(56px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      width: min(330px, calc(100vw - 24px));
+      max-height: calc(100dvh - 74px - var(--safe-top) - var(--safe-bottom));
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.98);
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: pan-y;
+    }
+
+    #optionsSheet.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    @media (max-width: 640px) {
+      #optionsSheet {
+        top: auto;
+        right: 0;
+        left: 0;
+        bottom: 0;
+        width: 100vw;
+        max-height: 76dvh;
+        border-radius: 22px 22px 0 0;
+        border-bottom: none;
+        padding-bottom: var(--safe-bottom);
+        transform: translateY(100%);
+      }
+      #optionsSheet.show {
+        transform: translateY(0);
+      }
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.45);
+      margin: 8px auto 0;
+      display: none;
+    }
+
+    @media (max-width: 640px) {
+      .sheet-handle { display: block; }
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--ui-border);
+      flex-shrink: 0;
+    }
+
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .sheet-sub {
+      font-size: 11.5px;
+      color: var(--ui-muted);
+      margin-top: 1px;
+    }
+
+    .sheet-body {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sec-label {
+      font-size: 11px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ui-muted);
+      margin-bottom: 7px;
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .choice-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      color: var(--ui-text);
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .choice-chip:active {
+      transform: scale(0.96);
+    }
+
+    .choice-chip.is-on {
+      background: var(--accent);
+      border-color: var(--accent-dark);
+      color: #ffffff;
+    }
+
+    .choice-chip .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+
+    .choice-chip .num {
+      font-size: 11px;
+      opacity: 0.78;
+      font-weight: 700;
+    }
+
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--ui-chip);
+    }
+
+    .seg-item {
+      height: 33px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ui-muted);
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .seg-item.is-on {
+      background: var(--ui-bg-solid);
+      color: var(--ui-text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    }
+
+    body.theme-tund .seg-item.is-on {
+      background: #334155;
+      color: #f8fafc;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--ui-border);
+      background: var(--ui-chip);
+      cursor: pointer;
+    }
+
+    .switch {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.48);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.18s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+      transition: transform 0.18s ease;
+    }
+
+    input:checked + .switch {
+      background: var(--accent);
+    }
+
+    input:checked + .switch::after {
+      transform: translateX(18px);
+    }
+
+    .sheet-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ui-muted);
+      padding-top: 2px;
+    }
+  </style>
+<meta property="og:title" content="Dünya Körfəzləri — İnteraktiv Xəritə" data-id="th-modified"><meta name="description" content="d_nya_k_rf_zl_rinin_i_nteraktiv_x_rit_si" data-id="th-modified"><meta property="og:description" content="d_nya_k_rf_zl_rinin_i_nteraktiv_x_rit_si" data-id="th-modified"><meta property="og:image" content="https://tiiny.host/assets/logo-purple-bg.png" data-id="th-modified"><meta property="og:image:width" content="1501" data-id="th-modified"><meta property="og:image:height" content="1501" data-id="th-modified"><meta property="og:image:type" content="image/png" data-id="th-modified"><meta property="og:url" content="https://coral-calli-23.tiiny.site/" data-id="th-modified"><meta property="og:type" content="website" data-id="th-modified"><script defer="" data-domain="coral-calli-23.tiiny.site" src="./Dünya Körfəzləri — İnteraktiv Xəritə_files/plausible.js.Без названия"></script><script type="text/javascript" src="./Dünya Körfəzləri — İnteraktiv Xəritə_files/ad-script.js.Без названия"></script></head>
+<body class="theme-fiziki"><div style="position: fixed !important; bottom: 0% !important; left: 0% !important; right: 0% !important; width: 100% !important; height: 55px !important; z-index: 9999 !important;"><a href="https://tiiny.host/fl?ref=free-site">
+    <div style="padding: 10px !important; height: 55px; text-align: center; background: rgb(220,137,232) !important; background: linear-gradient(141deg, rgba(220,137,232,1) 0%, rgba(144,64,204,1) 100%) !important;">
+      <img style="height: 35px !important; width: auto !important;" src="./Dünya Körfəzləri — İnteraktiv Xəritə_files/ad.png" alt="tiiny.host">
+    </div>
+  </a></div>
+
+  <!-- =========================================================================
+       TAM EKRAN 100% OFLAYN VEKTOR XƏRİTƏ SƏHNƏSİ
+       ========================================================================= -->
+  <div id="mapStage" aria-label="Dünya Körfəzlərinin İnteraktiv Xəritəsi">
+    <svg id="mapSvg">
+      <defs>
+        <lineargradient id="oceanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" style="stop-color: var(--ocean-top);"></stop>
+          <stop offset="50%" style="stop-color: var(--ocean-mid);"></stop>
+          <stop offset="100%" style="stop-color: var(--ocean-bot);"></stop>
+        </lineargradient>
+        <clippath id="globeClip">
+          <path id="globeClipPath" d="M289.8,598.9L267.0,592.0L238.4,581.2L208.2,567.7L181.8,553.0L157.9,537.3L135.2,521.0L114.0,504.0L94.9,486.6L78.4,468.8L63.6,450.8L51.3,432.6L41.3,414.4L33.7,396.1L28.4,377.9L23.8,359.7L20.7,341.5L18.8,323.2L18.0,305.0L18.8,286.8L20.7,268.5L23.8,250.3L28.4,232.1L33.7,213.9L41.3,195.6L51.3,177.4L63.6,159.2L78.4,141.2L94.9,123.4L114.0,106.0L135.2,89.0L157.9,72.7L181.8,57.0L208.2,42.3L238.4,28.8L267.0,18.0L289.8,11.1L910.2,11.1L933.0,18.0L961.6,28.8L991.8,42.3L1018.2,57.0L1042.1,72.7L1064.8,89.0L1086.0,106.0L1105.1,123.4L1121.6,141.2L1136.4,159.2L1148.7,177.4L1158.7,195.6L1166.3,213.9L1171.6,232.1L1176.2,250.3L1179.3,268.5L1181.2,286.8L1182.0,305.0L1181.2,323.2L1179.3,341.5L1176.2,359.7L1171.6,377.9L1166.3,396.1L1158.7,414.4L1148.7,432.6L1136.4,450.8L1121.6,468.8L1105.1,486.6L1086.0,504.0L1064.8,521.0L1042.1,537.3L1018.2,553.0L991.8,567.7L961.6,581.2L933.0,592.0L910.2,598.9Z"></path>
+        </clippath>
+      </defs>
+
+      <!-- Bütün pan/zoom bu tək vektor qrupuna tətbiq olunur (1x–20x təmiz vektor) -->
+      <g id="viewport" transform="translate(107.41, 29.20) scale(1.10098)">
+        <path id="globeOcean" class="globe-ocean" d="M289.8,598.9L267.0,592.0L238.4,581.2L208.2,567.7L181.8,553.0L157.9,537.3L135.2,521.0L114.0,504.0L94.9,486.6L78.4,468.8L63.6,450.8L51.3,432.6L41.3,414.4L33.7,396.1L28.4,377.9L23.8,359.7L20.7,341.5L18.8,323.2L18.0,305.0L18.8,286.8L20.7,268.5L23.8,250.3L28.4,232.1L33.7,213.9L41.3,195.6L51.3,177.4L63.6,159.2L78.4,141.2L94.9,123.4L114.0,106.0L135.2,89.0L157.9,72.7L181.8,57.0L208.2,42.3L238.4,28.8L267.0,18.0L289.8,11.1L910.2,11.1L933.0,18.0L961.6,28.8L991.8,42.3L1018.2,57.0L1042.1,72.7L1064.8,89.0L1086.0,106.0L1105.1,123.4L1121.6,141.2L1136.4,159.2L1148.7,177.4L1158.7,195.6L1166.3,213.9L1171.6,232.1L1176.2,250.3L1179.3,268.5L1181.2,286.8L1182.0,305.0L1181.2,323.2L1179.3,341.5L1176.2,359.7L1171.6,377.9L1166.3,396.1L1158.7,414.4L1148.7,432.6L1136.4,450.8L1121.6,468.8L1105.1,486.6L1086.0,504.0L1064.8,521.0L1042.1,537.3L1018.2,553.0L991.8,567.7L961.6,581.2L933.0,592.0L910.2,598.9Z"></path>
+        <g id="graticuleLayer" clip-path="url(#globeClip)"><path class="grat-line" d="M341.5,598.9L322.5,592.0L298.7,581.2L273.5,567.7L251.5,553.0L231.5,537.3L212.7,521.0L195.0,504.0L179.1,486.6L165.3,468.8L153.0,450.8L142.8,432.6L134.4,414.4L128.1,396.1L123.6,377.9L119.9,359.7L117.2,341.5L115.7,323.2L115.0,305.0L115.7,286.8L117.2,268.5L119.9,250.3L123.6,232.1L128.1,213.9L134.4,195.6L142.8,177.4L153.0,159.2L165.3,141.2L179.1,123.4L195.0,106.0L212.7,89.0L231.5,72.7L251.5,57.0L273.5,42.3L298.7,28.8L322.5,18.0L341.5,11.1"></path><path class="grat-line" d="M393.2,598.9L378.0,592.0L358.9,581.2L338.8,567.7L321.2,553.0L305.2,537.3L290.1,521.0L276.0,504.0L263.3,486.6L252.3,468.8L242.4,450.8L234.2,432.6L227.5,414.4L222.5,396.1L218.9,377.9L215.9,359.7L213.8,341.5L212.5,323.2L212.0,305.0L212.5,286.8L213.8,268.5L215.9,250.3L218.9,232.1L222.5,213.9L227.5,195.6L234.2,177.4L242.4,159.2L252.3,141.2L263.3,123.4L276.0,106.0L290.1,89.0L305.2,72.7L321.2,57.0L338.8,42.3L358.9,28.8L378.0,18.0L393.2,11.1"></path><path class="grat-line" d="M444.9,598.9L433.5,592.0L419.2,581.2L404.1,567.7L390.9,553.0L378.9,537.3L367.6,521.0L357.0,504.0L347.4,486.6L339.2,468.8L331.8,450.8L325.7,432.6L320.6,414.4L316.9,396.1L314.2,377.9L311.9,359.7L310.3,341.5L309.4,323.2L309.0,305.0L309.4,286.8L310.3,268.5L311.9,250.3L314.2,232.1L316.9,213.9L320.6,195.6L325.7,177.4L331.8,159.2L339.2,141.2L347.4,123.4L357.0,106.0L367.6,89.0L378.9,72.7L390.9,57.0L404.1,42.3L419.2,28.8L433.5,18.0L444.9,11.1"></path><path class="grat-line" d="M496.6,598.9L489.0,592.0L479.5,581.2L469.4,567.7L460.6,553.0L452.6,537.3L445.1,521.0L438.0,504.0L431.6,486.6L426.1,468.8L421.2,450.8L417.1,432.6L413.8,414.4L411.2,396.1L409.5,377.9L407.9,359.7L406.9,341.5L406.3,323.2L406.0,305.0L406.3,286.8L406.9,268.5L407.9,250.3L409.5,232.1L411.2,213.9L413.8,195.6L417.1,177.4L421.2,159.2L426.1,141.2L431.6,123.4L438.0,106.0L445.1,89.0L452.6,72.7L460.6,57.0L469.4,42.3L479.5,28.8L489.0,18.0L496.6,11.1"></path><path class="grat-line" d="M548.3,598.9L544.5,592.0L539.7,581.2L534.7,567.7L530.3,553.0L526.3,537.3L522.5,521.0L519.0,504.0L515.8,486.6L513.1,468.8L510.6,450.8L508.6,432.6L506.9,414.4L505.6,396.1L504.7,377.9L504.0,359.7L503.4,341.5L503.1,323.2L503.0,305.0L503.1,286.8L503.4,268.5L504.0,250.3L504.7,232.1L505.6,213.9L506.9,195.6L508.6,177.4L510.6,159.2L513.1,141.2L515.8,123.4L519.0,106.0L522.5,89.0L526.3,72.7L530.3,57.0L534.7,42.3L539.7,28.8L544.5,18.0L548.3,11.1"></path><path class="grat-line" d="M600.0,598.9L600.0,592.0L600.0,581.2L600.0,567.7L600.0,553.0L600.0,537.3L600.0,521.0L600.0,504.0L600.0,486.6L600.0,468.8L600.0,450.8L600.0,432.6L600.0,414.4L600.0,396.1L600.0,377.9L600.0,359.7L600.0,341.5L600.0,323.2L600.0,305.0L600.0,286.8L600.0,268.5L600.0,250.3L600.0,232.1L600.0,213.9L600.0,195.6L600.0,177.4L600.0,159.2L600.0,141.2L600.0,123.4L600.0,106.0L600.0,89.0L600.0,72.7L600.0,57.0L600.0,42.3L600.0,28.8L600.0,18.0L600.0,11.1"></path><path class="grat-line" d="M651.7,598.9L655.5,592.0L660.3,581.2L665.3,567.7L669.7,553.0L673.7,537.3L677.5,521.0L681.0,504.0L684.2,486.6L686.9,468.8L689.4,450.8L691.4,432.6L693.1,414.4L694.4,396.1L695.3,377.9L696.0,359.7L696.6,341.5L696.9,323.2L697.0,305.0L696.9,286.8L696.6,268.5L696.0,250.3L695.3,232.1L694.4,213.9L693.1,195.6L691.4,177.4L689.4,159.2L686.9,141.2L684.2,123.4L681.0,106.0L677.5,89.0L673.7,72.7L669.7,57.0L665.3,42.3L660.3,28.8L655.5,18.0L651.7,11.1"></path><path class="grat-line" d="M703.4,598.9L711.0,592.0L720.5,581.2L730.6,567.7L739.4,553.0L747.4,537.3L754.9,521.0L762.0,504.0L768.4,486.6L773.9,468.8L778.8,450.8L782.9,432.6L786.2,414.4L788.8,396.1L790.5,377.9L792.1,359.7L793.1,341.5L793.7,323.2L794.0,305.0L793.7,286.8L793.1,268.5L792.1,250.3L790.5,232.1L788.8,213.9L786.2,195.6L782.9,177.4L778.8,159.2L773.9,141.2L768.4,123.4L762.0,106.0L754.9,89.0L747.4,72.7L739.4,57.0L730.6,42.3L720.5,28.8L711.0,18.0L703.4,11.1"></path><path class="grat-line" d="M755.1,598.9L766.5,592.0L780.8,581.2L795.9,567.7L809.1,553.0L821.1,537.3L832.4,521.0L843.0,504.0L852.6,486.6L860.8,468.8L868.2,450.8L874.3,432.6L879.4,414.4L883.1,396.1L885.8,377.9L888.1,359.7L889.7,341.5L890.6,323.2L891.0,305.0L890.6,286.8L889.7,268.5L888.1,250.3L885.8,232.1L883.1,213.9L879.4,195.6L874.3,177.4L868.2,159.2L860.8,141.2L852.6,123.4L843.0,106.0L832.4,89.0L821.1,72.7L809.1,57.0L795.9,42.3L780.8,28.8L766.5,18.0L755.1,11.1"></path><path class="grat-line" d="M806.8,598.9L822.0,592.0L841.1,581.2L861.2,567.7L878.8,553.0L894.8,537.3L909.9,521.0L924.0,504.0L936.7,486.6L947.7,468.8L957.6,450.8L965.8,432.6L972.5,414.4L977.5,396.1L981.1,377.9L984.1,359.7L986.2,341.5L987.5,323.2L988.0,305.0L987.5,286.8L986.2,268.5L984.1,250.3L981.1,232.1L977.5,213.9L972.5,195.6L965.8,177.4L957.6,159.2L947.7,141.2L936.7,123.4L924.0,106.0L909.9,89.0L894.8,72.7L878.8,57.0L861.2,42.3L841.1,28.8L822.0,18.0L806.8,11.1"></path><path class="grat-line" d="M858.5,598.9L877.5,592.0L901.3,581.2L926.5,567.7L948.5,553.0L968.5,537.3L987.3,521.0L1005.0,504.0L1020.9,486.6L1034.7,468.8L1047.0,450.8L1057.2,432.6L1065.6,414.4L1071.9,396.1L1076.4,377.9L1080.2,359.7L1082.8,341.5L1084.3,323.2L1085.0,305.0L1084.3,286.8L1082.8,268.5L1080.2,250.3L1076.4,232.1L1071.9,213.9L1065.6,195.6L1057.2,177.4L1047.0,159.2L1034.7,141.2L1020.9,123.4L1005.0,106.0L987.3,89.0L968.5,72.7L948.5,57.0L926.5,42.3L901.3,28.8L877.5,18.0L858.5,11.1"></path><path class="grat-line" d="M135.2,521.0L1064.8,521.0"></path><path class="grat-line" d="M41.3,414.4L1158.7,414.4"></path><path class="grat-line" d="M41.3,195.6L1158.7,195.6"></path><path class="grat-line" d="M135.2,89.0L1064.8,89.0"></path><path class="grat-special" d="M18.0,305.0L1182.0,305.0"></path><path class="grat-special" d="M32.0,219.5L1168.0,219.5"></path><path class="grat-special" d="M32.0,390.5L1168.0,390.5"></path></g>
+        <g id="landLayer" clip-path="url(#globeClip)"><path class="land-path" d="M191.8,69.5L223.6,57.0L243.5,53.2L271.3,57.9L289.2,58.6L307.9,58.6L330.6,61.7L372.4,62.6L397.0,68.0L394.5,79.2L374.9,78.5L359.6,85.8L354.0,94.1L363.5,104.3L376.8,117.8L388.2,104.3L403.1,81.5L419.3,89.0L435.1,88.4L438.7,104.3L446.1,116.5L440.1,119.2L426.3,122.7L414.0,122.7L404.5,128.8L411.6,128.8L418.4,127.7L414.1,130.5L414.6,134.1L414.3,137.7L419.8,138.4L422.8,139.1L428.1,134.8L427.0,138.4L415.6,142.7L408.6,146.6L406.7,145.2L410.2,142.3L414.1,139.8L411.7,139.4L406.6,140.9L405.3,141.9L399.7,144.1L393.1,148.4L393.4,153.1L380.1,157.4L370.1,176.7L349.5,192.0L348.3,212.0L342.6,207.3L339.1,196.4L321.5,198.9L306.3,197.5L295.0,210.2L291.5,224.8L294.7,235.0L303.9,237.9L313.1,228.4L324.5,226.6L317.8,246.7L332.7,250.3L332.9,268.5L348.7,274.0L342.1,277.7L326.4,268.5L305.3,252.1L269.2,235.7L265.9,226.6L260.5,215.7L257.2,207.3L252.8,200.0L247.0,189.8L245.8,190.5L248.1,200.0L250.0,207.3L252.8,216.8L252.9,221.5L249.1,214.6L243.1,203.7L239.8,186.5L232.0,179.2L231.6,166.5L235.1,148.4L246.7,129.1L243.5,118.2L245.2,104.3L241.1,91.7L226.5,87.1L212.1,88.4L195.1,95.8L173.7,103.3L153.1,107.4L178.6,94.1L173.5,87.4L191.4,75.3L191.8,69.5Z M431.0,132.0L439.3,121.7L446.4,117.8L449.8,128.8L448.7,134.8L440.3,134.1L431.0,132.0Z M486.4,89.0L471.0,75.9L474.5,57.0L473.8,42.3L452.3,36.9L471.5,26.7L513.9,22.3L557.2,24.5L562.0,36.9L551.8,54.1L523.9,63.3L499.7,79.2L486.4,89.0Z M407.3,54.1L433.4,46.7L447.9,63.3L446.1,75.9L430.4,82.5L409.9,74.3L407.5,63.3L407.3,54.1Z M329.3,54.1L351.9,48.2L364.5,51.1L355.6,60.1L331.5,60.8L329.3,54.1Z M418.6,36.9L452.2,24.5L475.5,24.5L443.9,36.9L425.6,38.2L418.6,36.9Z M331.3,225.5L341.1,220.4L354.8,224.8L364.4,231.4L354.8,232.5L339.7,226.3L331.3,225.5Z M363.1,237.9L372.9,232.8L382.3,237.6L372.1,240.1L363.1,237.9Z M348.8,272.2L358.9,264.9L375.2,261.3L400.6,266.7L432.1,286.8L441.6,305.0L487.1,326.9L478.1,352.4L470.3,385.2L449.4,399.8L437.9,429.0L425.6,443.5L408.4,458.0L411.2,471.6L407.9,478.7L407.6,483.7L406.4,488.7L409.3,493.5L412.0,495.3L420.2,503.3L409.1,505.7L386.8,479.5L380.5,443.5L379.6,414.4L373.8,370.6L352.7,348.7L338.5,323.2L341.4,301.4L351.5,283.1L348.8,272.2Z M540.4,75.9L546.7,68.9L566.1,68.6L565.8,75.3L550.1,77.9L540.4,75.9Z M584.6,123.1L591.4,117.8L588.5,112.3L590.5,106.7L585.8,94.8L594.8,93.8L595.7,104.3L604.4,114.4L603.6,119.6L584.6,123.1Z M571.8,117.1L574.2,108.1L583.3,105.3L583.2,115.4L575.6,118.2L571.8,117.1Z M572.2,170.1L573.0,148.4L595.3,147.0L596.0,137.7L586.9,129.5L605.6,119.9L622.9,109.5L622.5,99.2L628.0,97.2L627.1,107.7L638.1,109.5L651.5,107.4L656.2,102.6L657.6,97.5L659.6,96.8L661.4,98.5L663.9,99.2L664.3,96.5L663.9,94.5L661.4,92.1L664.4,91.1L672.6,90.7L677.5,89.4L673.9,87.1L664.4,88.0L655.5,87.4L653.8,81.8L655.2,76.6L661.7,71.7L659.4,70.1L652.9,73.3L647.5,78.2L644.5,83.8L648.0,90.7L642.7,101.9L634.9,104.3L630.1,94.1L627.2,90.7L613.4,87.4L615.0,79.2L631.6,69.5L642.1,58.6L661.9,54.1L674.8,58.6L696.8,64.8L695.8,68.9L683.1,67.0L685.9,74.3L694.8,75.9L699.3,72.0L705.5,67.0L718.2,61.7L740.2,58.6L753.0,49.6L768.7,52.6L782.1,46.7L803.6,39.6L817.6,35.5L851.5,45.2L881.7,48.2L915.0,49.6L957.9,55.5L995.0,57.0L1035.0,68.0L1048.1,82.5L1026.1,89.0L1033.6,102.6L1034.4,119.9L1010.2,95.8L973.5,90.7L970.1,109.5L992.7,119.9L996.3,144.8L985.0,150.2L978.4,159.2L993.8,176.7L984.9,178.1L976.5,166.5L963.5,159.2L953.2,162.9L968.8,169.4L967.5,180.3L976.7,192.0L977.5,213.9L960.5,224.1L945.2,226.6L936.3,230.3L949.7,257.6L938.2,272.9L932.9,266.4L925.7,258.3L921.6,256.1L920.7,263.1L920.4,271.5L926.4,281.3L935.5,299.9L922.8,286.0L916.7,269.3L910.6,246.7L900.8,244.8L890.3,224.1L879.1,224.8L868.8,235.7L857.3,257.6L849.7,275.5L832.2,235.7L816.2,220.4L809.1,213.1L793.4,213.1L778.9,210.9L775.8,206.2L763.9,203.7L755.9,196.4L750.3,196.0L750.0,199.3L756.0,208.0L760.6,215.3L771.7,216.0L776.6,210.2L777.3,213.1L784.5,219.0L789.0,223.0L772.9,243.0L756.9,251.8L744.4,258.0L739.3,258.7L727.0,232.1L709.2,202.9L702.1,192.0L709.0,184.7L708.8,170.9L690.8,172.0L681.4,168.3L678.3,158.9L686.4,154.9L703.1,152.0L722.6,153.8L709.8,139.4L696.5,137.7L685.5,141.2L684.3,154.5L671.4,157.8L666.6,172.0L659.6,159.2L640.4,139.1L636.3,143.0L654.8,158.5L648.1,166.5L640.0,155.6L626.2,143.4L615.2,147.3L608.8,151.3L598.5,164.7L583.3,173.8L572.2,170.1Z M581.8,174.5L609.1,170.9L631.7,170.1L633.8,184.0L641.2,185.4L646.8,187.6L651.3,191.6L660.2,194.5L662.2,188.0L669.4,185.4L678.7,190.2L700.4,191.3L706.3,204.7L720.5,228.4L738.7,261.3L746.3,266.4L757.5,263.8L764.5,262.0L747.0,297.7L729.1,326.9L729.6,359.7L710.3,392.5L686.0,425.3L656.5,430.0L647.1,399.8L638.4,363.3L638.7,326.9L630.4,303.2L630.7,290.4L619.4,288.6L608.1,282.0L593.5,286.8L574.2,288.6L554.9,272.2L544.0,251.0L549.3,228.4L569.0,195.6L581.8,174.5Z M637.3,167.2L646.9,165.8L645.7,171.2L637.3,167.2Z M624.3,156.0L629.0,155.3L628.7,162.9L625.1,162.5L624.3,156.0Z M758.0,349.5L761.1,363.3L747.9,396.1L737.8,396.1L742.0,367.0L758.0,349.5Z M857.5,269.6L863.7,278.0L859.8,283.1L856.9,277.7L857.5,269.6Z M622.8,34.2L636.3,29.4L650.6,30.2L640.1,36.9L622.8,34.2Z M719.3,54.1L725.7,45.2L743.4,36.9L743.7,42.3L729.3,55.5L719.3,54.1Z M787.9,31.5L801.7,26.7L818.3,32.9L799.3,34.2L787.9,31.5Z M1013.6,152.7L1009.3,139.8L1025.7,147.3L1018.2,153.8L1013.6,152.7Z M1000.8,181.0L1012.2,179.2L1027.6,174.5L1018.9,154.9L1016.0,157.4L1013.8,170.1L1001.8,176.3L1000.8,181.0Z M980.3,224.8L982.4,213.1L983.8,216.8L982.3,225.2L980.3,224.8Z M982.1,237.9L989.8,238.7L997.1,257.6L986.1,253.2L982.1,237.9Z M993.4,279.5L1006.9,270.0L1007.2,282.4L1000.8,283.1L993.4,279.5Z M907.6,284.9L921.4,292.2L941.4,326.1L929.4,319.6L913.5,301.4L907.6,284.9Z M940.4,327.6L968.7,333.4L967.9,336.7L941.8,331.2L940.4,327.6Z M952.3,298.4L977.3,280.2L983.3,300.6L974.7,318.1L955.3,316.7L952.3,298.4Z M984.2,324.0L988.6,306.8L1004.0,299.5L997.6,309.4L995.6,321.4L984.2,324.0Z M1023.4,310.5L1036.2,314.1L1055.6,314.5L1074.2,328.7L1084.2,342.9L1067.3,334.2L1047.8,336.0L1032.8,319.6L1023.4,310.5Z M960.7,385.2L989.8,367.7L1020.7,348.7L1039.2,349.8L1034.6,360.4L1044.8,368.8L1051.6,365.2L1058.2,344.4L1065.1,370.6L1080.0,401.6L1078.4,408.9L1052.1,441.7L1023.6,444.2L1020.3,434.4L1013.3,431.9L1005.5,420.9L996.4,420.6L979.6,428.2L951.9,430.4L956.1,399.8L960.7,385.2Z M1029.6,453.6L1038.7,455.1L1029.6,463.4L1027.0,459.8L1029.6,453.6Z M1127.6,430.4L1137.5,442.4L1118.0,456.2L1120.4,447.9L1127.6,430.4Z M1115.0,453.3L1097.5,467.0L1080.5,473.4L1081.9,469.5L1101.1,459.8L1115.0,453.3Z M287.9,598.3L227.5,576.3L260.2,577.1L297.6,569.1L372.6,562.4L433.5,560.4L446.2,543.6L457.8,532.4L465.4,564.8L506.6,575.8L555.9,564.8L634.9,553.0L743.4,545.2L884.2,543.0L976.1,557.4L972.5,576.3L912.1,598.3L287.9,598.3Z"></path></g>
+        <g id="markersLayer"><g class="gulf-marker" transform="translate(925.81, 270.37)" data-id="1"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-17.6" y="6.7" width="35.1" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="16" text-anchor="middle">Siam</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-sakit)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(216.76, 96.49)" data-id="2"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-25.2" y="6.7" width="49.6" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="16" text-anchor="middle">Alyaska</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-sakit)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(253.10, 207.30)" data-id="3"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-70.2" y="-5.3" width="64.7" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="-11" y="4" text-anchor="end">Kaliforniya</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-sakit)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(649.33, 80.51)" data-id="4"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-21.7" y="-24.3" width="44.0" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="-15" text-anchor="middle">Botnik</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(666.68, 89.37)" data-id="5"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-12.3" width="25.8" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="-3" text-anchor="start">Fin</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(662.27, 97.17)" data-id="6"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-0.3" width="33.0" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="9" text-anchor="start">Riqa</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(586.99, 139.79)" data-id="7"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-48.0" y="-24.3" width="43.2" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="-11" y="-15" text-anchor="end">Biskay</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(654.28, 189.07)" data-id="8"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-18.1" y="-24.3" width="36.2" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="-15" text-anchor="middle">Sidra</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(608.08, 297.71)" data-id="9"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-25.5" y="6.7" width="51.0" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="16" text-anchor="middle">Qvineya</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(425.39, 129.83)" data-id="10"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-15.3" width="105.9" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="-6" text-anchor="start">Müqəddəs Lavrenti</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(409.33, 141.21)" data-id="11"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-7.3" width="37.8" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="2" text-anchor="start">Fandi</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(399.26, 148.42)" data-id="12"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-16.5" y="6.7" width="33.1" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="16" text-anchor="middle">Men</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(316.86, 213.86)" data-id="13"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-25.9" y="-24.3" width="51.7" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="-15" text-anchor="middle">Meksika</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(410.34, 489.36)" data-id="14"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-24.3" width="81.6" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="-15" text-anchor="start">Bayya-Qrande</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-atlantik)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(750.86, 259.43)" data-id="15"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-5.3" width="37.6" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="4" text-anchor="start">Ədən</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-hind)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(762.94, 208.39)" data-id="16"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-36.0" y="-15.3" width="30.6" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="-11" y="-6" text-anchor="end">İran</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-hind)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(784.57, 216.05)" data-id="17"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="5.5" y="-7.3" width="40.6" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="11" y="2" text-anchor="start">Oman</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-hind)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(881.69, 250.32)" data-id="18"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-22.4" y="-24.3" width="45.1" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="-15" text-anchor="middle">Benqal</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-hind)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(1045.42, 356.04)" data-id="19"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-37.2" y="-24.3" width="74.4" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="-15" text-anchor="middle">Karpentariya</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-hind)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(999.96, 427.13)" data-id="20"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-46.8" y="6.7" width="93.5" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="16" text-anchor="middle">Böyük Avstraliya</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-hind)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g><g class="gulf-marker" transform="translate(380.52, 89.03)" data-id="21"><g class="gulf-scaler" transform="scale(0.9083)"><circle class="gulf-ring" cx="0" cy="0" r="7"></circle><g class="gulf-label"><rect class="gulf-label-bg" x="-24.8" y="-24.3" width="49.7" height="18.6" rx="9" ry="9"></rect><text class="gulf-label-txt" x="0" y="-15" text-anchor="middle">Hudzon</text></g><circle class="gulf-dot" cx="0" cy="0" r="6.2" fill="var(--c-simal)"></circle><circle class="gulf-hit" cx="0" cy="0" r="16"></circle></g></g></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- =========================================================================
+       ÜST YIĞCAM ÜZƏN İDARƏETMƏ ZOLAĞI (TƏK SƏTİR)
+       ========================================================================= -->
+  <nav id="topBar" aria-label="Xəritə idarəetməsi">
+    <div class="title-badge glass" id="titleBadge">
+      <span class="badge-dot"></span>
+      <span id="badgeText">Körfəzlər (21)</span>
+    </div>
+
+    <button id="btnLabels" type="button" class="top-btn glass">
+      <span id="eyeSlot" style="display:inline-flex;"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" style="color:var(--accent);"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"></path></svg></span>
+      <span id="labelsText">Adları gizlət</span>
+    </button>
+
+    <button id="btnQuiz" type="button" class="top-btn glass">
+      <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      <span id="quizBtnText">Özünü yoxla</span>
+    </button>
+
+    <button id="btnOptions" type="button" class="top-btn glass">
+      <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"></path>
+      </svg>
+      <span>Seçimlər</span>
+      <span id="filterDot" class="filter-dot"></span>
+    </button>
+  </nav>
+
+  <!-- =========================================================================
+       ÖZÜNÜ YOXLA (SINAQ) PANELİ
+       ========================================================================= -->
+  <section id="quizBar" class="glass" aria-live="polite">
+    <div id="quizActiveView">
+      <div class="quiz-head">
+        <div class="quiz-stats">
+          <span id="statCorrect" class="stat-pill stat-ok">Düz: 0</span>
+          <span id="statWrong" class="stat-pill stat-err">Səhv: 0</span>
+          <span id="statLeft" class="stat-pill stat-left">Qalan: 21</span>
+        </div>
+      </div>
+
+      <div class="quiz-body">
+        <div style="min-width:0;">
+          <div class="quiz-prompt-label">Xəritədə göstər:</div>
+          <div id="quizTarget" class="quiz-target">—</div>
+        </div>
+        <div class="quiz-actions">
+          <button id="btnQuizSkip" type="button" class="mini-btn">Keç</button>
+          <button id="btnQuizStop" type="button" class="mini-btn danger">Bitir</button>
+        </div>
+      </div>
+
+      <div id="quizFeedback" class="quiz-feedback"></div>
+    </div>
+
+    <div id="quizFinishView" class="quiz-finish">
+      <div style="font-size:16px;font-weight:800;">Sınaq tamamlandı!</div>
+      <div id="quizSummary" style="font-size:13px;color:var(--ui-muted);margin-top:4px;"></div>
+      <div style="display:flex;justify-content:center;gap:8px;margin-top:11px;">
+        <button id="btnQuizAgain" type="button" class="top-btn is-active-green" style="height:35px;padding:0 14px;">Yenidən başla</button>
+        <button id="btnQuizDone" type="button" class="top-btn glass" style="height:35px;padding:0 14px;">Bağla</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       AŞAĞI KÖRFƏZ MƏLUMAT KARTI (İŞARƏYƏ TOXUNANDA AÇILIR)
+       ========================================================================= -->
+  <div id="gulfCard" class="glass" role="dialog" aria-live="polite">
+    <div class="card-top">
+      <div id="cardTitle" class="card-title">—</div>
+      <button id="btnCloseCard" type="button" class="close-icon-btn" aria-label="Bağla">×</button>
+    </div>
+    <div class="card-meta">
+      <span id="cardOcean" class="ocean-badge"></span>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       İLK AÇILIŞDA 3.5 SANİYƏLİK SENSOR İPUCU VƏ TOAST
+       ========================================================================= -->
+  <div id="gestureHint" class="hide">İki barmaqla yaxınlaşdırın • Bir barmaqla sürüşdürün</div>
+  <div id="toast"></div>
+
+  <!-- =========================================================================
+       SEÇİMLƏR PANELİ (OKEAN FİLTRİ, ÇƏTİN REJİM, TEMA, BÖLGƏLƏR)
+       ========================================================================= -->
+  <div id="sheetBackdrop"></div>
+  <aside id="optionsSheet" class="glass" aria-label="Xəritə seçimləri">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <div class="sheet-title">Seçimlər</div>
+        <div id="countSummary" class="sheet-sub">21 körfəz göstərilir</div>
+      </div>
+      <button id="btnCloseSheet" type="button" class="close-icon-btn" aria-label="Menyunu bağla">×</button>
+    </div>
+
+    <div class="sheet-body">
+      <!-- 1. Okean filtri -->
+      <div>
+        <div class="sec-label">Okeanlar üzrə filtr</div>
+        <div id="oceanFilterGroup" class="chip-wrap">
+          <button type="button" class="choice-chip is-on" data-ocean="all">
+            <span>Hamısı</span> <span class="num">(21)</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="sakit">
+            <span class="dot" style="background:var(--c-sakit);"></span>
+            <span>Sakit okean</span> <span class="num">(3)</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="atlantik">
+            <span class="dot" style="background:var(--c-atlantik);"></span>
+            <span>Atlantik okean</span> <span class="num">(11)</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="hind">
+            <span class="dot" style="background:var(--c-hind);"></span>
+            <span>Hind okeanı</span> <span class="num">(6)</span>
+          </button>
+          <button type="button" class="choice-chip" data-ocean="simal_buzlu">
+            <span class="dot" style="background:var(--c-simal);"></span>
+            <span>Şimal Buzlu okean</span> <span class="num">(1)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Çətin rejim -->
+      <div>
+        <label class="toggle-row">
+          <div>
+            <div style="font-size:13px;font-weight:700;">Eyni rəng (Çətin rejim)</div>
+            <div style="font-size:11px;color:var(--ui-muted);margin-top:1px;">Bütün işarələri eyni rəngdə göstər</div>
+          </div>
+          <input id="chkUniform" type="checkbox" style="display:none;">
+          <span class="switch"></span>
+        </label>
+      </div>
+
+      <!-- 3. Xəritə görünüşü -->
+      <div>
+        <div class="sec-label">Xəritə görünüşü</div>
+        <div class="seg-bar">
+          <button type="button" class="seg-item is-on" data-theme="fiziki">Fiziki</button>
+          <button type="button" class="seg-item" data-theme="kontur">Kontur</button>
+          <button type="button" class="seg-item" data-theme="tund">Tünd</button>
+        </div>
+      </div>
+
+      <!-- 4. Sürətli bölgəyə yaxınlaşdırma -->
+      <div>
+        <div class="sec-label">Sürətli bölgəyə keçid</div>
+        <div id="regionGroup" class="chip-wrap">
+          <button type="button" class="choice-chip is-on" data-region="dunya">Dünya</button>
+          <button type="button" class="choice-chip" data-region="baltik">Baltik</button>
+          <button type="button" class="choice-chip" data-region="s_amerika">Ş. Amerika</button>
+          <button type="button" class="choice-chip" data-region="yaxin_serq">Yaxın Şərq</button>
+          <button type="button" class="choice-chip" data-region="avstraliya">Avstraliya</button>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <span>100% oflayn vektor xəritə</span>
+        <span>1x – 20x sensor zoom</span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+       * 1. ROBINSON PROYEKSİYASI — project(lat, lon)
+       * Həm qitə konturları, həm də 21 körfəz eyni funksiya ilə hesablanır.
+       * ======================================================================= */
+      const MAP_W = 1200;
+      const MAP_H = 610;
+      const CX = MAP_W / 2;
+      const CY = MAP_H / 2;
+      const HALF_W = 582;
+      const HALF_H = 294;
+
+      const ROB_PLEN = [
+        1.0000, 0.9986, 0.9954, 0.9900, 0.9822, 0.9730, 0.9600, 0.9427, 0.9216,
+        0.8962, 0.8679, 0.8350, 0.7986, 0.7597, 0.7186, 0.6732, 0.6213, 0.5722, 0.5322
+      ];
+      const ROB_PDFE = [
+        0.0000, 0.0620, 0.1240, 0.1860, 0.2480, 0.3100, 0.3720, 0.4340, 0.4958,
+        0.5571, 0.6176, 0.6769, 0.7346, 0.7903, 0.8435, 0.8936, 0.9394, 0.9761, 1.0000
+      ];
+
+      /** Enlik (lat) və uzunluğu (lon) SVG [x, y] nöqtəsinə çevirir */
+      function project(lat, lon) {
+        const cLat = Math.max(-89.9, Math.min(89.9, lat));
+        const cLon = Math.max(-180, Math.min(180, lon));
+        const absLat = Math.abs(cLat);
+        const idx = Math.min(17, Math.floor(absLat / 5));
+        const t = (absLat - idx * 5) / 5;
+        const plen = ROB_PLEN[idx] + t * (ROB_PLEN[idx + 1] - ROB_PLEN[idx]);
+        const pdfe = ROB_PDFE[idx] + t * (ROB_PDFE[idx + 1] - ROB_PDFE[idx]);
+        return [
+          CX + (cLon / 180) * HALF_W * plen,
+          CY - (cLat >= 0 ? 1 : -1) * HALF_H * pdfe
+        ];
+      }
+
+      /* =======================================================================
+       * 2. BÜTÜN 21 KÖRFƏZ (DƏQİQ KOORDİNATLAR VƏ OKEANLAR)
+       * ======================================================================= */
+      const OCEAN_INFO = {
+        sakit: {
+          label: 'Sakit okean',
+          cssVar: 'var(--c-sakit)',
+          bg: 'rgba(14, 165, 233, 0.15)',
+          color: '#0284c7'
+        },
+        atlantik: {
+          label: 'Atlantik okean',
+          cssVar: 'var(--c-atlantik)',
+          bg: 'rgba(99, 102, 241, 0.15)',
+          color: '#4f46e5'
+        },
+        hind: {
+          label: 'Hind okeanı',
+          cssVar: 'var(--c-hind)',
+          bg: 'rgba(245, 158, 11, 0.16)',
+          color: '#b45309'
+        },
+        simal_buzlu: {
+          label: 'Şimal Buzlu okean',
+          cssVar: 'var(--c-simal)',
+          bg: 'rgba(6, 182, 212, 0.15)',
+          color: '#0e7490'
+        }
+      };
+
+      const GULFS = [
+        // Sakit okean (3)
+        { id: 1,  name: 'Siam',               ocean: 'sakit',       lat: 9.5,   lon: 101.2,  dx: 0,   dy: 16 },
+        { id: 2,  name: 'Alyaska',            ocean: 'sakit',       lat: 57.8,  lon: -145.5, dx: 0,   dy: 16 },
+        { id: 3,  name: 'Kaliforniya',        ocean: 'sakit',       lat: 26.8,  lon: -110.8, dx: -11, dy: 4,   align: 'end' },
+
+        // Atlantik okean (11)
+        { id: 4,  name: 'Botnik',             ocean: 'atlantik',    lat: 62.6,  lon: 19.6,   dx: 0,   dy: -15 },
+        { id: 5,  name: 'Fin',                ocean: 'atlantik',    lat: 59.9,  lon: 25.8,   dx: 11,  dy: -3,  align: 'start' },
+        { id: 6,  name: 'Riqa',               ocean: 'atlantik',    lat: 57.6,  lon: 23.6,   dx: 11,  dy: 9,   align: 'start' },
+        { id: 7,  name: 'Biskay',             ocean: 'atlantik',    lat: 45.4,  lon: -4.5,   dx: -11, dy: 0,   align: 'end' },
+        { id: 8,  name: 'Sidra',              ocean: 'atlantik',    lat: 31.8,  lon: 17.6,   dx: 0,   dy: -15 },
+        { id: 9,  name: 'Qvineya',            ocean: 'atlantik',    lat: 2.0,   lon: 2.5,    dx: 0,   dy: 16 },
+        { id: 10, name: 'Müqəddəs Lavrenti',  ocean: 'atlantik',    lat: 48.2,  lon: -61.5,  dx: 11,  dy: -6,  align: 'start' },
+        { id: 11, name: 'Fandi',              ocean: 'atlantik',    lat: 45.0,  lon: -65.8,  dx: 11,  dy: 2,   align: 'start' },
+        { id: 12, name: 'Men',                ocean: 'atlantik',    lat: 43.0,  lon: -68.5,  dx: 0,   dy: 16 },
+        { id: 13, name: 'Meksika',            ocean: 'atlantik',    lat: 25.0,  lon: -90.0,  dx: 0,   dy: -15 },
+        { id: 14, name: 'Bayya-Qrande',       ocean: 'atlantik',    lat: -50.8, lon: -68.0,  dx: 11,  dy: 0,   align: 'start' },
+
+        // Hind okeanı (6)
+        { id: 15, name: 'Ədən',               ocean: 'hind',        lat: 12.5,  lon: 47.0,   dx: 11,  dy: 4,   align: 'start' },
+        { id: 16, name: 'İran',               ocean: 'hind',        lat: 26.5,  lon: 52.0,   dx: -11, dy: -6,  align: 'end' },
+        { id: 17, name: 'Oman',               ocean: 'hind',        lat: 24.4,  lon: 58.6,   dx: 11,  dy: 2,   align: 'start' },
+        { id: 18, name: 'Benqal',             ocean: 'hind',        lat: 15.0,  lon: 88.0,   dx: 0,   dy: -15 },
+        { id: 19, name: 'Karpentariya',       ocean: 'hind',        lat: -14.0, lon: 139.0,  dx: 0,   dy: -15 },
+        { id: 20, name: 'Böyük Avstraliya',   ocean: 'hind',        lat: -33.5, lon: 130.5,  dx: 0,   dy: 16 },
+
+        // Şimal Buzlu okean (1)
+        { id: 21, name: 'Hudzon',             ocean: 'simal_buzlu', lat: 60.0,  lon: -85.0,  dx: 0,   dy: -15 }
+      ];
+
+      const REGIONS = {
+        dunya:      { lat: 12,  lon: 0,    zoom: 1.0 },
+        baltik:     { lat: 60,  lon: 22,   zoom: 7.5 },
+        s_amerika:  { lat: 43,  lon: -82,  zoom: 3.2 },
+        yaxin_serq: { lat: 21,  lon: 53,   zoom: 5.5 },
+        avstraliya: { lat: -24, lon: 135,  zoom: 3.8 }
+      };
+
+      /* =======================================================================
+       * 3. 100% OFLAYN DƏQİQ VEKTOR QİTƏ VƏ ADA KONTURLARI ([lon, lat])
+       * Bütün 21 körfəz (Botnik, Fin, Riqa, Fandi, Men, Müq. Lavrenti,
+       * Kaliforniya, Alyaska, Meksika, Hudzon, Sidra, Biskay, İran, Oman,
+       * Ədən, Siam, Karpentariya, Böyük Avstraliya, Bayya-Qrande) dəqiq oyulub.
+       * ======================================================================= */
+      const LAND_POLYGONS = [
+        // Şimali Amerika (Hudzon, Müq. Lavrenti, Fandi, Men, Meksika, Kaliforniya, Alyaska dəqiq oyulub)
+        [
+          [-168,66],[-162,70],[-156,71.3],[-141,69.7],[-133,69.5],[-125,69.5],[-114,68.5],[-96,68.2],
+          [-84,66.5],[-82,63.0],[-90,63.2],[-94,61.0],[-94,58.5],[-88,55.5],[-80.5,51.6],[-78.8,55.5],
+          [-78.0,62.3],[-70,60.0],[-64,60.2],[-60,55.5],[-55.7,52.0],[-57.5,51.2],[-62.0,50.2],
+          [-66.4,50.2],[-69.0,48.5],[-66.5,48.5],[-64.2,48.8],[-65.4,48.0],[-64.8,47.0],[-64.5,46.0],
+          [-62.5,45.8],[-61.4,45.6],[-60.0,46.8],[-60.0,45.8],[-63.5,44.6],[-65.5,43.5],[-66.3,43.9],
+          [-65.4,44.7],[-64.3,45.4],[-65.2,45.5],[-66.8,45.1],[-67.1,44.8],[-68.8,44.2],[-70.6,43.0],
+          [-70.0,41.7],[-74.0,40.5],[-75.5,35.2],[-81.0,31.0],[-80.1,25.5],[-82.2,26.8],[-84.0,29.8],
+          [-89.5,29.1],[-94.5,29.5],[-97.2,26.0],[-97.5,22.0],[-96.0,19.2],[-93.0,18.4],[-90.5,21.0],
+          [-87.0,21.5],[-88.3,16.0],[-83.5,15.0],[-83.0,10.0],[-78.0,8.5],[-80.0,7.5],[-85.0,10.0],
+          [-92.0,14.5],[-104.0,19.0],[-105.5,21.5],[-107.8,24.5],[-109.5,26.8],[-111.5,28.8],[-114.4,31.6],
+          [-114.7,31.4],[-113.0,28.8],[-111.8,26.8],[-110.2,24.2],[-109.9,22.9],[-111.5,24.8],[-114.3,27.8],
+          [-117.1,32.5],[-120.5,34.5],[-122.5,38.0],[-124.5,43.0],[-124.6,48.4],[-128.5,51.5],[-132.0,55.5],
+          [-138.0,59.2],[-145.5,60.6],[-150.5,60.2],[-154.0,58.0],[-159.0,55.8],[-165.0,54.6],[-161.0,58.5],
+          [-166.0,60.5],[-165.0,64.2],[-168,66]
+        ],
+        // Nyufaundlend adası (Müqəddəs Lavrenti körfəzinin şərq sərhədi)
+        [[-59.3,47.6],[-57.5,50.5],[-55.4,51.6],[-53.0,48.5],[-52.8,46.8],[-55.8,47.0],[-59.3,47.6]],
+        // Qrenlandiya, Baffin, Viktoriya, Elsmir
+        [[-44,60],[-52,64],[-54,70],[-58,75],[-70,77],[-65,81],[-45,83],[-22,82],[-18,77],[-21,71],[-32,68],[-40,63],[-44,60]],
+        [[-84,71],[-75,73.5],[-64,68],[-62,64],[-67,62],[-77,64.5],[-81,68],[-84,71]],
+        [[-118,71],[-111,73],[-104,72],[-104,69],[-114,68.8],[-118,71]],
+        [[-86,77],[-76,82],[-64,82],[-74,77],[-82,76.5],[-86,77]],
+        // Kuba, Haiti, Yamayka
+        [[-84.9,21.8],[-82.0,23.2],[-77.5,22.0],[-74.2,20.2],[-77.2,19.9],[-82.2,21.6],[-84.9,21.8]],
+        [[-74.4,18.4],[-71.5,19.8],[-68.4,18.5],[-71.5,17.8],[-74.4,18.4]],
+        // Cənubi Amerika (Bayya-Qrande dəqiq oyulub)
+        [
+          [-78,9],[-75,11],[-70,12],[-62,10.5],[-52,5],[-49,0],[-35,-6],[-38,-13],[-41,-22],
+          [-48,-26],[-53,-34],[-58,-38],[-65,-42],[-65.5,-45.8],[-67.5,-47.8],[-68.2,-49.2],
+          [-69.3,-50.6],[-69.0,-52.0],[-68.3,-52.5],[-66.5,-54.8],[-71,-55.5],[-75,-48],
+          [-73,-38],[-71,-30],[-71,-18],[-77,-12],[-81,-5],[-80,1],[-77,6],[-78,9]
+        ],
+        // İslandiya, Böyük Britaniya, İrlandiya
+        [[-24,64],[-22,66.2],[-14,66.3],[-13.8,64.2],[-20,63.4],[-24,64]],
+        [[-5.5,50.1],[-3.1,51.6],[-4.2,53.2],[-3.5,54.8],[-5.4,58.3],[-2,58.6],[-1.6,55.5],[1.6,52.6],[1.3,51.1],[-5.5,50.1]],
+        [[-10.2,51.8],[-9.5,54.4],[-6.2,55.2],[-6.1,52.3],[-8.8,51.5],[-10.2,51.8]],
+        // Avrasiya (Botnik, Fin, Riqa, Biskay, İran, Oman, Ədən, Benqal, Siam dəqiq oyulub)
+        [
+          [-9.2,37.0],[-9.2,43.0],[-1.6,43.4],[-1.4,46.0],[-4.6,48.3],[2.0,51.0],[8.4,54.0],
+          [8.5,57.0],[10.6,57.6],[10.0,54.5],[14.0,54.0],[19.0,54.6],[21.0,56.0],[21.8,57.5],
+          [22.6,57.7],[23.2,57.2],[24.1,57.0],[24.4,57.8],[24.4,58.4],[23.6,59.1],[24.8,59.4],
+          [28.0,59.5],[30.0,59.9],[28.8,60.6],[25.0,60.3],[21.6,60.5],[21.3,62.2],[22.2,63.8],
+          [25.2,65.3],[24.4,65.8],[21.5,64.8],[19.0,63.3],[17.5,61.6],[18.5,59.5],[16.0,56.2],
+          [13.0,55.5],[11.5,58.5],[10.5,59.5],[5.2,60.5],[6.0,63.0],[13.0,66.0],[18.0,69.5],
+          [27.0,71.0],[32.0,69.5],[40.5,67.5],[39.5,66.2],[34.5,66.8],[34.8,64.5],[38.2,64.0],
+          [40.5,65.2],[43.8,66.8],[50.0,68.5],[60.0,69.5],[68.0,72.5],[74.0,71.5],[82.0,73.5],
+          [95.0,76.0],[104.0,77.5],[114.0,74.0],[126.0,73.0],[140.0,72.5],[155.0,70.5],[170.0,70.0],
+          [180.0,66.5],[177.0,62.0],[165.0,60.0],[162.0,56.0],[156.0,51.0],[156.0,58.0],[144.0,59.5],
+          [136.0,54.0],[141.0,51.0],[136.0,44.0],[131.0,42.5],[127.0,40.0],[129.3,35.2],[126.2,34.8],
+          [125.2,38.0],[122.0,40.0],[118.0,39.0],[122.2,37.2],[120.2,34.2],[121.8,31.0],[120.0,25.0],
+          [114.0,22.2],[109.0,21.5],[106.0,20.5],[109.0,13.0],[105.0,8.8],[103.5,10.6],[101.5,12.8],
+          [100.3,13.4],[99.8,11.5],[99.5,9.2],[101.2,6.5],[103.8,1.4],[100.0,5.2],[98.4,9.8],
+          [97.2,16.0],[94.2,16.5],[91.8,22.2],[88.2,22.0],[84.5,19.0],[80.2,13.0],[77.5,8.1],
+          [73.0,19.0],[68.5,23.2],[66.5,25.2],[61.5,25.2],[57.0,25.8],[56.2,27.1],[52.5,27.8],
+          [50.2,29.8],[48.4,29.9],[48.2,29.0],[49.8,26.6],[51.0,24.6],[54.5,24.4],[56.3,26.0],
+          [56.4,25.2],[58.5,23.6],[59.8,22.5],[54.2,17.0],[49.0,14.6],[45.0,12.9],[43.4,12.7],
+          [40.0,20.0],[35.0,28.0],[33.0,31.0],[35.5,33.0],[36.0,36.8],[30.0,36.5],[27.0,37.5],
+          [26.3,40.1],[29.2,41.2],[35.0,42.0],[41.5,41.5],[38.0,45.5],[33.5,46.0],[29.5,45.0],
+          [28.5,41.3],[24.0,40.4],[22.0,36.5],[20.0,40.0],[14.0,45.6],[12.5,44.5],[18.4,40.2],
+          [16.0,38.0],[13.5,41.0],[9.0,44.4],[5.2,43.3],[3.0,42.2],[-0.5,38.5],[-5.5,36.0],[-9.2,37.0]
+        ],
+        // Afrika (Sidra və Qvineya körfəzləri dəqiq oyulub)
+        [
+          [-6.0,35.8],[3.0,36.8],[10.5,37.0],[11.0,33.2],[13.4,32.8],[15.2,32.2],[16.6,31.1],
+          [19.4,30.3],[20.2,32.1],[22.6,32.8],[25.5,31.5],[32.5,31.2],[34.0,27.5],[38.0,21.0],
+          [43.2,12.0],[45.5,10.6],[49.0,11.3],[51.2,11.8],[45.5,2.0],[40.0,-6.0],[40.5,-15.0],
+          [35.0,-24.0],[28.0,-33.0],[18.5,-34.3],[15.0,-26.0],[12.0,-16.0],[12.0,-6.0],[9.4,0.5],
+          [9.5,4.0],[6.0,4.5],[2.5,6.3],[-2.0,5.0],[-8.0,4.5],[-14.0,9.0],[-17.5,14.8],[-16.0,21.0],
+          [-10.0,30.0],[-6.0,35.8]
+        ],
+        // Aralıq adaları, Madaqaskar, Şri-Lanka
+        [[12.4,37.8],[15.6,38.2],[15.1,36.7],[12.4,37.8]],
+        [[8.2,40.9],[9.8,41.1],[9.6,39.0],[8.4,39.1],[8.2,40.9]],
+        [[49.2,-12.2],[50.4,-16],[47,-25],[43.8,-25],[44.5,-17],[49.2,-12.2]],
+        [[80.0,9.7],[81.8,7.4],[80.5,6.0],[79.7,7.5],[80.0,9.7]],
+        // Arktika adaları
+        [[11,78],[18,79.8],[25,79.5],[19,77],[11,78]],
+        [[52,71],[57,74],[68,77],[66,75],[56,70.5],[52,71]],
+        [[92,79],[102,81],[106,78.5],[96,78],[92,79]],
+        // Yaponiya, Tayvan, Filippin, İndoneziya, Yeni Qvineya
+        [[140.2,41.8],[141.6,45.4],[145.5,43.3],[141.5,41.5],[140.2,41.8]],
+        [[131,34],[135,34.5],[140.8,35.8],[141.5,41.2],[140,40.5],[137,37],[132,35.3],[131,34]],
+        [[120.2,22.0],[121.6,25.2],[121.8,24.2],[120.8,21.9],[120.2,22.0]],
+        [[120,18.4],[122.4,18.2],[123.8,13.0],[120.5,14.2],[120,18.4]],
+        [[122,7.0],[126.4,9.6],[126.2,6.2],[124.2,6.0],[122,7.0]],
+        [[95.3,5.5],[99.5,3.5],[105.8,-5.8],[102,-4],[97,1],[95.3,5.5]],
+        [[105.5,-6.2],[114.4,-7.8],[114.2,-8.7],[106,-7.2],[105.5,-6.2]],
+        [[109,1.8],[117,6.8],[118.6,1.2],[116,-3.6],[110,-3.2],[109,1.8]],
+        [[119,-5.2],[120.2,-0.5],[125,1.5],[123,-1.2],[122.5,-4.5],[119,-5.2]],
+        [[131,-1.5],[135,-2.5],[141,-2.6],[147,-6.5],[150.5,-10.4],[145,-8],[139,-8.5],[134,-4],[131,-1.5]],
+        // Avstraliya (Karpentariya və Böyük Avstraliya körfəzləri dəqiq oyulub)
+        [
+          [114.0,-22.0],[122.2,-17.2],[131.0,-12.0],[136.8,-12.3],[135.8,-15.2],[139.5,-17.5],
+          [141.4,-16.5],[142.5,-10.8],[146.0,-18.0],[153.2,-26.5],[153.5,-28.5],[150.0,-37.5],
+          [141.0,-38.2],[138.2,-35.5],[135.5,-34.8],[131.5,-31.8],[128.5,-31.7],[124.0,-33.8],
+          [115.2,-34.4],[113.5,-26.0],[114.0,-22.0]
+        ],
+        // Tasmaniya, Yeni Zelandiya
+        [[144.8,-40.8],[148.2,-41.2],[147,-43.5],[145.3,-42.5],[144.8,-40.8]],
+        [[172.7,-34.4],[178.5,-37.7],[175.3,-41.5],[174,-39.2],[172.7,-34.4]],
+        [[173.5,-40.7],[171.2,-44.5],[167.2,-46.3],[166.5,-45.2],[170.5,-42.5],[173.5,-40.7]],
+        // Antarktida
+        [
+          [-180,-89.5],[-180,-78.2],[-165,-78.5],[-140,-75.5],[-102,-73.2],[-74,-72.5],
+          [-64,-67],[-57,-63.5],[-61,-74],[-45,-78],[-20,-74],[15,-70],[60,-67.5],
+          [118,-66.8],[165,-71.5],[180,-78.2],[180,-89.5],[-180,-89.5]
+        ]
+      ];
+
+      /* =======================================================================
+       * 4. TƏTBİQİN VƏZİYYƏTİ (STATE)
+       * ======================================================================= */
+      const state = {
+        theme: 'fiziki',
+        labelsHidden: false,
+        uniformColor: false,
+        sheetOpen: false,
+        oceanFilter: 'all',
+        activeRegion: 'dunya',
+        selectedId: null,
+
+        // Kamera (1x – 20x təmiz vektor zoom)
+        fitScale: 1,
+        scale: 1,
+        minScale: 1,
+        maxScale: 20,
+        tx: 0,
+        ty: 0,
+        animId: null,
+        rafPending: false,
+
+        // Quiz (Özünü yoxla)
+        quiz: {
+          active: false,
+          queue: [],
+          index: 0,
+          correct: 0,
+          wrong: 0,
+          hadWrongOnCurrent: false,
+          locked: false,
+          savedLabelsHidden: false,
+          pulsingId: null
+        }
+      };
+
+      const markerMap = new Map();
+      let hintTimer = null;
+      let toastTimer = null;
+      let quizTimer = null;
+
+      /* =======================================================================
+       * 5. DOM ELEMENTLƏRİ
+       * ======================================================================= */
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = {
+        stage: document.getElementById('mapStage'),
+        viewport: document.getElementById('viewport'),
+        globeClipPath: document.getElementById('globeClipPath'),
+        globeOcean: document.getElementById('globeOcean'),
+        graticule: document.getElementById('graticuleLayer'),
+        land: document.getElementById('landLayer'),
+        markers: document.getElementById('markersLayer'),
+
+        badgeText: document.getElementById('badgeText'),
+        btnLabels: document.getElementById('btnLabels'),
+        eyeSlot: document.getElementById('eyeSlot'),
+        labelsText: document.getElementById('labelsText'),
+        btnQuiz: document.getElementById('btnQuiz'),
+        quizBtnText: document.getElementById('quizBtnText'),
+        btnOptions: document.getElementById('btnOptions'),
+        filterDot: document.getElementById('filterDot'),
+
+        quizBar: document.getElementById('quizBar'),
+        quizActiveView: document.getElementById('quizActiveView'),
+        quizFinishView: document.getElementById('quizFinishView'),
+        statCorrect: document.getElementById('statCorrect'),
+        statWrong: document.getElementById('statWrong'),
+        statLeft: document.getElementById('statLeft'),
+        quizTarget: document.getElementById('quizTarget'),
+        quizFeedback: document.getElementById('quizFeedback'),
+        quizSummary: document.getElementById('quizSummary'),
+        btnQuizSkip: document.getElementById('btnQuizSkip'),
+        btnQuizStop: document.getElementById('btnQuizStop'),
+        btnQuizAgain: document.getElementById('btnQuizAgain'),
+        btnQuizDone: document.getElementById('btnQuizDone'),
+
+        gulfCard: document.getElementById('gulfCard'),
+        cardTitle: document.getElementById('cardTitle'),
+        cardOcean: document.getElementById('cardOcean'),
+        btnCloseCard: document.getElementById('btnCloseCard'),
+
+        gestureHint: document.getElementById('gestureHint'),
+        toast: document.getElementById('toast'),
+
+        backdrop: document.getElementById('sheetBackdrop'),
+        sheet: document.getElementById('optionsSheet'),
+        btnCloseSheet: document.getElementById('btnCloseSheet'),
+        countSummary: document.getElementById('countSummary'),
+        oceanBtns: document.querySelectorAll('#oceanFilterGroup [data-ocean]'),
+        chkUniform: document.getElementById('chkUniform'),
+        themeBtns: document.querySelectorAll('[data-theme]'),
+        regionBtns: document.querySelectorAll('#regionGroup [data-region]')
+      };
+
+      /* =======================================================================
+       * 6. SVG ÇƏKİLİŞİ (QLOBUS, TOR, QİTƏLƏR, 21 KÖRFƏZ)
+       * ======================================================================= */
+      function svgEl(tag, attrs = {}) {
+        const node = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        return node;
+      }
+
+      function buildGlobeOutline() {
+        const pts = [];
+        for (let lat = -90; lat <= 90; lat += 5) pts.push(project(lat, -180));
+        for (let lat = 90; lat >= -90; lat -= 5) pts.push(project(lat, 180));
+        return 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L') + 'Z';
+      }
+
+      function renderGraticule() {
+        const frag = document.createDocumentFragment();
+        for (let lon = -150; lon <= 150; lon += 30) {
+          const pts = [];
+          for (let lat = -90; lat <= 90; lat += 5) pts.push(project(lat, lon));
+          frag.appendChild(svgEl('path', {
+            class: 'grat-line',
+            d: 'M' + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')
+          }));
+        }
+        for (let lat = -60; lat <= 60; lat += 30) {
+          if (lat === 0) continue;
+          const a = project(lat, -180);
+          const b = project(lat, 180);
+          frag.appendChild(svgEl('path', {
+            class: 'grat-line',
+            d: `M${a[0].toFixed(1)},${a[1].toFixed(1)}L${b[0].toFixed(1)},${b[1].toFixed(1)}`
+          }));
+        }
+        [0, 23.44, -23.44].forEach((lat) => {
+          const a = project(lat, -180);
+          const b = project(lat, 180);
+          frag.appendChild(svgEl('path', {
+            class: 'grat-special',
+            d: `M${a[0].toFixed(1)},${a[1].toFixed(1)}L${b[0].toFixed(1)},${b[1].toFixed(1)}`
+          }));
+        });
+        el.graticule.innerHTML = '';
+        el.graticule.appendChild(frag);
+      }
+
+      function ringToD(ring) {
+        let d = '';
+        for (let i = 0; i < ring.length; i++) {
+          const [x, y] = project(ring[i][1], ring[i][0]);
+          d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+        }
+        return d + 'Z';
+      }
+
+      function renderLand() {
+        const d = LAND_POLYGONS.map(ringToD).join(' ');
+        el.land.innerHTML = '';
+        el.land.appendChild(svgEl('path', { class: 'land-path', d }));
+      }
+
+      function buildMarkers() {
+        el.markers.innerHTML = '';
+        markerMap.clear();
+
+        GULFS.forEach((gulf) => {
+          const [x, y] = project(gulf.lat, gulf.lon);
+          const oInfo = OCEAN_INFO[gulf.ocean];
+
+          const group = svgEl('g', {
+            class: 'gulf-marker',
+            transform: `translate(${x.toFixed(2)}, ${y.toFixed(2)})`,
+            'data-id': gulf.id
+          });
+
+          const scaler = svgEl('g', { class: 'gulf-scaler' });
+          const ring = svgEl('circle', { class: 'gulf-ring', cx: 0, cy: 0, r: 7 });
+          const dot = svgEl('circle', {
+            class: 'gulf-dot',
+            cx: 0,
+            cy: 0,
+            r: 6.2,
+            fill: oInfo.cssVar
+          });
+
+          // Barmaq üçün geniş toxunma sahəsi (sürükləməyə mane olmur)
+          const hit = svgEl('circle', { class: 'gulf-hit', cx: 0, cy: 0, r: 16 });
+
+          // Ad etiketi
+          const label = svgEl('g', { class: 'gulf-label' });
+          const anchor = gulf.align === 'start' ? 'start' : gulf.align === 'end' ? 'end' : 'middle';
+          const lx = gulf.dx || 0;
+          const ly = gulf.dy || -15;
+
+          const txt = svgEl('text', {
+            class: 'gulf-label-txt',
+            x: lx,
+            y: ly,
+            'text-anchor': anchor
+          });
+          txt.textContent = gulf.name;
+
+          const approxW = gulf.name.length * 6.4 + 12;
+          const rx = anchor === 'start' ? lx - 6 : anchor === 'end' ? lx - approxW + 6 : lx - approxW / 2;
+          const bg = svgEl('rect', {
+            class: 'gulf-label-bg',
+            x: rx,
+            y: ly - 9,
+            width: approxW,
+            height: 18,
+            rx: 9,
+            ry: 9
+          });
+
+          label.appendChild(bg);
+          label.appendChild(txt);
+
+          scaler.appendChild(ring);
+          scaler.appendChild(label);
+          scaler.appendChild(dot);
+          scaler.appendChild(hit);
+          group.appendChild(scaler);
+          el.markers.appendChild(group);
+
+          try {
+            const b = txt.getBBox();
+            if (b.width > 0) {
+              bg.setAttribute('x', (b.x - 5.5).toFixed(1));
+              bg.setAttribute('y', (b.y - 2.5).toFixed(1));
+              bg.setAttribute('width', (b.width + 11).toFixed(1));
+              bg.setAttribute('height', (b.height + 5).toFixed(1));
+            }
+          } catch (_) {}
+
+          markerMap.set(gulf.id, { group, scaler, gulf, x, y });
+        });
+      }
+
+      /* =======================================================================
+       * 7. KAMERA, 1x–20x VEKTOR ZOOM VƏ AĞILLI MARKER ÖLÇÜLƏNDİRMƏSİ
+       * ======================================================================= */
+      function computeFitScale() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        state.fitScale = Math.min((vw * 0.98) / MAP_W, (vh * 0.92) / MAP_H);
+        state.minScale = state.fitScale * 1.0;
+        state.maxScale = state.fitScale * 20.0;
+      }
+
+      function clampPan() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const w = MAP_W * state.scale;
+        const h = MAP_H * state.scale;
+        const marginX = Math.min(vw * 0.42, w * 0.45);
+        const marginY = Math.min(vh * 0.42, h * 0.45);
+        state.tx = Math.max(vw - w - marginX, Math.min(marginX, state.tx));
+        state.ty = Math.max(vh - h - marginY, Math.min(marginY, state.ty));
+      }
+
+      function scheduleRender() {
+        if (state.rafPending) return;
+        state.rafPending = true;
+        requestAnimationFrame(renderViewport);
+      }
+
+      function renderViewport() {
+        state.rafPending = false;
+        clampPan();
+
+        el.viewport.setAttribute(
+          'transform',
+          `translate(${state.tx.toFixed(2)}, ${state.ty.toFixed(2)}) scale(${state.scale.toFixed(5)})`
+        );
+
+        // Yaxınlaşdıqca marker və yazılar mütənasib kiçilir: 1 / Math.pow(zoom, 0.78)
+        const zoom = Math.max(1, state.scale / state.fitScale);
+        const localScale = (1 / state.fitScale) * (1 / Math.pow(zoom, 0.78));
+        const scAttr = `scale(${localScale.toFixed(4)})`;
+
+        markerMap.forEach(({ scaler }) => {
+          scaler.setAttribute('transform', scAttr);
+        });
+      }
+
+      function cancelAnim() {
+        if (state.animId) {
+          cancelAnimationFrame(state.animId);
+          state.animId = null;
+        }
+      }
+
+      function animateTo(targetTx, targetTy, targetScale, duration = 450) {
+        cancelAnim();
+        const sTx = state.tx, sTy = state.ty, sSc = state.scale;
+        const t0 = performance.now();
+
+        function step(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          state.tx = sTx + (targetTx - sTx) * ease;
+          state.ty = sTy + (targetTy - sTy) * ease;
+          state.scale = sSc + (targetScale - sSc) * ease;
+          renderViewport();
+          if (p < 1) state.animId = requestAnimationFrame(step);
+          else state.animId = null;
+        }
+        state.animId = requestAnimationFrame(step);
+      }
+
+      function resetToWorld(animate = false) {
+        const targetScale = state.fitScale;
+        const targetTx = (window.innerWidth - MAP_W * targetScale) / 2;
+        const targetTy = (window.innerHeight - MAP_H * targetScale) / 2;
+        setActiveRegionChip('dunya');
+        if (animate) {
+          animateTo(targetTx, targetTy, targetScale, 440);
+        } else {
+          cancelAnim();
+          state.scale = targetScale;
+          state.tx = targetTx;
+          state.ty = targetTy;
+          renderViewport();
+        }
+      }
+
+      function flyToLatLon(lat, lon, zoomFactor, duration = 500) {
+        const [wx, wy] = project(lat, lon);
+        const targetScale = Math.max(state.minScale, Math.min(state.maxScale, state.fitScale * zoomFactor));
+        const targetTx = window.innerWidth / 2 - wx * targetScale;
+        const targetTy = window.innerHeight / 2 - wy * targetScale;
+        animateTo(targetTx, targetTy, targetScale, duration);
+      }
+
+      function smoothZoomAtPoint(clientX, clientY, factor, duration = 290) {
+        const targetScale = Math.max(state.minScale, Math.min(state.maxScale, state.scale * factor));
+        const ratio = targetScale / state.scale;
+        const targetTx = clientX - (clientX - state.tx) * ratio;
+        const targetTy = clientY - (clientY - state.ty) * ratio;
+        animateTo(targetTx, targetTy, targetScale, duration);
+      }
+
+      /* =======================================================================
+       * 8. GOOGLE MAPS ÜSLUBUNDA SENSOR (TOUCH) VƏ SİÇAN İDARƏETMƏSİ
+       * - İki barmaqla orta nöqtəyə dəqiq pinch-zoom (1x–20x) + eyni anda pan
+       * - 2 barmaqdan 1 barmağa keçiddə sıçrayış yoxdur
+       * - İkiqat toxunuş / ikiqat klik ilə həmin nöqtəyə hamar zoom
+       * - 6px həddi ilə klik və sürükləmə dəqiq ayrılır (marker üzərindən də sürüşür)
+       * ======================================================================= */
+      function dismissHint() {
+        if (!el.gestureHint.classList.contains('hide')) {
+          el.gestureHint.classList.add('hide');
+        }
+        clearTimeout(hintTimer);
+      }
+
+      function initGestures() {
+        const TAP_THRESHOLD = 6;
+        let mode = 'none'; // 'none' | 'pan' | 'pinch'
+        let startX = 0, startY = 0;
+        let startTx = 0, startTy = 0;
+        let movedDist = 0;
+        let hadMultiTouch = false;
+        let tapMarkerEl = null;
+
+        let pinchDist0 = 1;
+        let pinchScale0 = 1;
+        let anchorWX = 0;
+        let anchorWY = 0;
+
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+        let lastTouchTs = 0;
+
+        function beginSingleTouch(t, target) {
+          mode = 'pan';
+          startX = t.clientX;
+          startY = t.clientY;
+          startTx = state.tx;
+          startTy = state.ty;
+          movedDist = 0;
+          tapMarkerEl = target ? target.closest('.gulf-marker') : null;
+        }
+
+        function beginPinch(t0, t1) {
+          mode = 'pinch';
+          hadMultiTouch = true;
+          tapMarkerEl = null;
+          const midX = (t0.clientX + t1.clientX) / 2;
+          const midY = (t0.clientY + t1.clientY) / 2;
+          pinchDist0 = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          pinchScale0 = state.scale;
+          anchorWX = (midX - state.tx) / state.scale;
+          anchorWY = (midY - state.ty) / state.scale;
+        }
+
+        el.stage.addEventListener('touchstart', (e) => {
+          lastTouchTs = Date.now();
+          dismissHint();
+          cancelAnim();
+
+          if (e.touches.length === 1) {
+            hadMultiTouch = false;
+            beginSingleTouch(e.touches[0], e.target);
+          } else if (e.touches.length >= 2) {
+            e.preventDefault();
+            beginPinch(e.touches[0], e.touches[1]);
+          }
+        }, { passive: false });
+
+        el.stage.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          lastTouchTs = Date.now();
+
+          if (e.touches.length === 1 && mode === 'pan') {
+            const t = e.touches[0];
+            const dx = t.clientX - startX;
+            const dy = t.clientY - startY;
+            movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+            state.tx = startTx + dx;
+            state.ty = startTy + dy;
+            scheduleRender();
+          } else if (e.touches.length >= 2) {
+            const t0 = e.touches[0];
+            const t1 = e.touches[1];
+            if (mode !== 'pinch') {
+              beginPinch(t0, t1);
+              return;
+            }
+            const midX = (t0.clientX + t1.clientX) / 2;
+            const midY = (t0.clientY + t1.clientY) / 2;
+            const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+            const nextScale = Math.max(state.minScale, Math.min(state.maxScale, pinchScale0 * (dist / pinchDist0)));
+
+            state.scale = nextScale;
+            state.tx = midX - anchorWX * nextScale;
+            state.ty = midY - anchorWY * nextScale;
+            scheduleRender();
+          }
+        }, { passive: false });
+
+        function onTouchEnd(e) {
+          lastTouchTs = Date.now();
+
+          // 2 barmaqdan 1 barmağa sıçrayışsız keçid
+          if (e.touches.length === 1) {
+            beginSingleTouch(e.touches[0], null);
+            movedDist = 999;
+            return;
+          }
+          if (e.touches.length >= 2) {
+            beginPinch(e.touches[0], e.touches[1]);
+            return;
+          }
+
+          if (!hadMultiTouch && mode === 'pan' && movedDist < TAP_THRESHOLD) {
+            e.preventDefault();
+            const ch = e.changedTouches && e.changedTouches[0];
+            const ex = ch ? ch.clientX : startX;
+            const ey = ch ? ch.clientY : startY;
+
+            if (tapMarkerEl) {
+              lastTapTime = 0;
+              handleMarkerTap(Number(tapMarkerEl.getAttribute('data-id')));
+            } else {
+              const now = Date.now();
+              if (now - lastTapTime < 310 && Math.hypot(ex - lastTapX, ey - lastTapY) < 34) {
+                lastTapTime = 0;
+                const zoomStep = state.scale / state.fitScale > 12 ? 1.5 : 2.3;
+                smoothZoomAtPoint(ex, ey, zoomStep, 290);
+              } else {
+                lastTapTime = now;
+                lastTapX = ex;
+                lastTapY = ey;
+                closeGulfCard();
+              }
+            }
+          }
+
+          mode = 'none';
+          hadMultiTouch = false;
+          tapMarkerEl = null;
+        }
+
+        el.stage.addEventListener('touchend', onTouchEnd, { passive: false });
+        el.stage.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) => {
+          el.stage.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+        });
+
+        // Kompüter: siçanla sürükləmə, ikiqat klik, təkər və touchpad pinch
+        let mouseDown = false;
+        let mStartX = 0, mStartY = 0, mStartTx = 0, mStartTy = 0, mMoved = 0;
+        let mTargetMarker = null;
+
+        el.stage.addEventListener('mousedown', (e) => {
+          if (e.button !== 0 || Date.now() - lastTouchTs < 500) return;
+          dismissHint();
+          cancelAnim();
+          mouseDown = true;
+          mStartX = e.clientX;
+          mStartY = e.clientY;
+          mStartTx = state.tx;
+          mStartTy = state.ty;
+          mMoved = 0;
+          mTargetMarker = e.target.closest('.gulf-marker');
+          el.stage.classList.add('is-grabbing');
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!mouseDown) return;
+          const dx = e.clientX - mStartX;
+          const dy = e.clientY - mStartY;
+          mMoved = Math.max(mMoved, Math.hypot(dx, dy));
+          state.tx = mStartTx + dx;
+          state.ty = mStartTy + dy;
+          scheduleRender();
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!mouseDown) return;
+          mouseDown = false;
+          el.stage.classList.remove('is-grabbing');
+          if (mMoved < TAP_THRESHOLD) {
+            if (mTargetMarker) {
+              handleMarkerTap(Number(mTargetMarker.getAttribute('data-id')));
+            } else {
+              closeGulfCard();
+            }
+          }
+          mTargetMarker = null;
+        });
+
+        el.stage.addEventListener('dblclick', (e) => {
+          if (Date.now() - lastTouchTs < 500 || e.target.closest('.gulf-marker')) return;
+          smoothZoomAtPoint(e.clientX, e.clientY, 2.2, 290);
+        });
+
+        el.stage.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          dismissHint();
+          cancelAnim();
+
+          let factor;
+          if (e.ctrlKey) {
+            factor = Math.exp(-e.deltaY * 0.012);
+          } else {
+            const norm = e.deltaMode === 1 ? e.deltaY * 26 : e.deltaY;
+            factor = Math.exp(-norm * 0.0018);
+          }
+          factor = Math.max(0.72, Math.min(1.38, factor));
+
+          const nextScale = Math.max(state.minScale, Math.min(state.maxScale, state.scale * factor));
+          const ratio = nextScale / state.scale;
+          state.tx = e.clientX - (e.clientX - state.tx) * ratio;
+          state.ty = e.clientY - (e.clientY - state.ty) * ratio;
+          state.scale = nextScale;
+          scheduleRender();
+        }, { passive: false });
+      }
+
+      /* =======================================================================
+       * 9. İŞARƏYƏ TOXUNMA VƏ KÖRFƏZ MƏLUMAT KARTI
+       * ======================================================================= */
+      function handleMarkerTap(id) {
+        const entry = markerMap.get(id);
+        if (!entry) return;
+        if (state.quiz.active) {
+          handleQuizPick(entry.gulf);
+        } else {
+          openGulfCard(id);
+        }
+      }
+
+      function openGulfCard(id) {
+        const entry = markerMap.get(id);
+        if (!entry) return;
+
+        if (state.selectedId !== null && markerMap.has(state.selectedId)) {
+          markerMap.get(state.selectedId).group.classList.remove('is-selected');
+        }
+        state.selectedId = id;
+        entry.group.classList.add('is-selected');
+
+        const g = entry.gulf;
+        const oInfo = OCEAN_INFO[g.ocean];
+
+        el.cardTitle.textContent = `${g.name} körfəzi`;
+        el.cardOcean.innerHTML = `<i style="background:${oInfo.cssVar};"></i>${oInfo.label}`;
+        el.cardOcean.style.background = oInfo.bg;
+        el.cardOcean.style.color = state.theme === 'tund' ? oInfo.cssVar : oInfo.color;
+
+        dismissHint();
+        el.gulfCard.classList.add('show');
+      }
+
+      function closeGulfCard() {
+        if (state.selectedId !== null && markerMap.has(state.selectedId)) {
+          markerMap.get(state.selectedId).group.classList.remove('is-selected');
+        }
+        state.selectedId = null;
+        el.gulfCard.classList.remove('show');
+      }
+
+      /* =======================================================================
+       * 10. FİLTR, ADLARIN GİZLƏDİLMƏSİ, TEMALAR VƏ MENYU
+       * ======================================================================= */
+      function getFilteredGulfs() {
+        return GULFS.filter((g) => state.oceanFilter === 'all' || g.ocean === state.oceanFilter);
+      }
+
+      function applyFilter() {
+        let count = 0;
+        markerMap.forEach(({ group, gulf }) => {
+          const ok = state.oceanFilter === 'all' || gulf.ocean === state.oceanFilter;
+          group.style.display = ok ? '' : 'none';
+          if (ok) count++;
+        });
+
+        if (state.selectedId !== null) {
+          const cur = markerMap.get(state.selectedId);
+          if (cur && cur.group.style.display === 'none') closeGulfCard();
+        }
+
+        el.badgeText.textContent = `Körfəzlər (${count})`;
+        el.countSummary.textContent = `${count} körfəz göstərilir`;
+        el.filterDot.classList.toggle('show', state.oceanFilter !== 'all');
+      }
+
+      function setLabelsHidden(hidden) {
+        state.labelsHidden = hidden;
+        document.body.classList.toggle('labels-hidden', hidden);
+
+        if (hidden) {
+          el.labelsText.textContent = 'Adları göstər';
+          el.btnLabels.classList.add('is-active-blue');
+          el.eyeSlot.innerHTML = `<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`;
+          closeGulfCard();
+        } else {
+          el.labelsText.textContent = 'Adları gizlət';
+          el.btnLabels.classList.remove('is-active-blue');
+          el.eyeSlot.innerHTML = `<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" style="color:var(--accent);"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"/></svg>`;
+        }
+      }
+
+      function setSheetOpen(open) {
+        state.sheetOpen = open;
+        el.sheet.classList.toggle('show', open);
+        el.backdrop.classList.toggle('show', open);
+      }
+
+      function setTheme(theme) {
+        state.theme = theme;
+        document.body.classList.remove('theme-fiziki', 'theme-kontur', 'theme-tund');
+        document.body.classList.add(`theme-${theme}`);
+        el.themeBtns.forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-theme') === theme));
+        if (state.selectedId !== null) openGulfCard(state.selectedId);
+      }
+
+      function setActiveRegionChip(key) {
+        state.activeRegion = key;
+        el.regionBtns.forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-region') === key));
+      }
+
+      function showToast(msg, ms = 2400) {
+        clearTimeout(toastTimer);
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
+      }
+
+      /* =======================================================================
+       * 11. ÖZÜNÜ YOXLA (SINAQ) REJİMİ
+       * ======================================================================= */
+      function shuffle(list) {
+        const a = list.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function clearQuizMarks() {
+        markerMap.forEach(({ group }) => group.classList.remove('quiz-done', 'quiz-ok', 'quiz-err', 'is-pulsing'));
+      }
+
+      function updateQuizStats() {
+        const q = state.quiz;
+        const left = Math.max(0, q.queue.length - q.index);
+        el.statCorrect.textContent = `Düz: ${q.correct}`;
+        el.statWrong.textContent = `Səhv: ${q.wrong}`;
+        el.statLeft.textContent = `Qalan: ${left}`;
+      }
+
+      function startQuiz() {
+        const pool = getFilteredGulfs();
+        if (!pool.length) {
+          showToast('Sınaq üçün ən azı 1 körfəz seçilməlidir.');
+          return;
+        }
+        clearTimeout(quizTimer);
+        closeGulfCard();
+        setSheetOpen(false);
+        dismissHint();
+
+        const q = state.quiz;
+        q.savedLabelsHidden = state.labelsHidden;
+        q.active = true;
+        q.queue = shuffle(pool);
+        q.index = 0;
+        q.correct = 0;
+        q.wrong = 0;
+        q.hadWrongOnCurrent = false;
+        q.locked = false;
+        q.pulsingId = null;
+
+        document.body.classList.add('quiz-active');
+        setLabelsHidden(true);
+        clearQuizMarks();
+
+        el.btnQuiz.classList.add('is-active-green');
+        el.quizBtnText.textContent = 'Bitir';
+        el.quizBar.classList.add('show');
+        el.quizActiveView.style.display = '';
+        el.quizFinishView.classList.remove('show');
+        nextQuestion();
+      }
+
+      function stopQuiz() {
+        clearTimeout(quizTimer);
+        state.quiz.active = false;
+        state.quiz.locked = false;
+        document.body.classList.remove('quiz-active');
+        clearQuizMarks();
+
+        el.quizBar.classList.remove('show');
+        el.btnQuiz.classList.remove('is-active-green');
+        el.quizBtnText.textContent = 'Özünü yoxla';
+        setLabelsHidden(state.quiz.savedLabelsHidden);
+      }
+
+      function setFeedback(text, kind) {
+        el.quizFeedback.textContent = text;
+        el.quizFeedback.className = `quiz-feedback show ${kind}`;
+      }
+
+      function nextQuestion() {
+        const q = state.quiz;
+        if (q.pulsingId && markerMap.has(q.pulsingId)) {
+          markerMap.get(q.pulsingId).group.classList.remove('is-pulsing');
+          q.pulsingId = null;
+        }
+
+        updateQuizStats();
+
+        if (q.index >= q.queue.length) {
+          const total = q.queue.length;
+          const pct = Math.round((q.correct / total) * 100);
+          el.quizActiveView.style.display = 'none';
+          el.quizFinishView.classList.add('show');
+          el.quizSummary.textContent = `Nəticə: ${total} sualdan ${q.correct} düz, ${q.wrong} səhv (${pct}%).`;
+          return;
+        }
+
+        q.hadWrongOnCurrent = false;
+        q.locked = false;
+        const target = q.queue[q.index];
+        el.quizTarget.textContent = `${target.name} körfəzi`;
+        el.quizFeedback.className = 'quiz-feedback';
+      }
+
+      function handleQuizPick(picked) {
+        const q = state.quiz;
+        if (!q.active || q.locked || q.index >= q.queue.length) return;
+        const target = q.queue[q.index];
+        const entry = markerMap.get(picked.id);
+
+        if (picked.id === target.id) {
+          q.locked = true;
+          if (!q.hadWrongOnCurrent) q.correct += 1;
+
+          if (entry) {
+            entry.group.classList.remove('is-pulsing', 'quiz-err');
+            entry.group.classList.add('quiz-ok');
+          }
+          updateQuizStats();
+          setFeedback(`✓ Düzgün! ${target.name} körfəzi (${OCEAN_INFO[target.ocean].label})`, 'ok');
+
+          quizTimer = setTimeout(() => {
+            if (entry) {
+              entry.group.classList.remove('quiz-ok');
+              entry.group.classList.add('quiz-done');
+            }
+            q.index += 1;
+            nextQuestion();
+          }, 900);
+        } else {
+          q.wrong += 1;
+          q.hadWrongOnCurrent = true;
+          updateQuizStats();
+
+          if (entry) {
+            entry.group.classList.add('quiz-err');
+            setTimeout(() => entry.group.classList.remove('quiz-err'), 650);
+          }
+          setFeedback(`✗ Səhv! Toxunduğunuz: ${picked.name} körfəzi`, 'err');
+        }
+      }
+
+      function triggerQuizSkip() {
+        const q = state.quiz;
+        if (!q.active || q.locked || q.index >= q.queue.length) return;
+        q.locked = true;
+        const target = q.queue[q.index];
+
+        const entry = markerMap.get(target.id);
+        if (entry) {
+          entry.group.classList.add('is-pulsing');
+          q.pulsingId = target.id;
+        }
+        setFeedback(`Doğru yer: ${target.name} körfəzi (${OCEAN_INFO[target.ocean].label})`, 'info');
+        flyToLatLon(target.lat, target.lon, Math.max(3.4, state.scale / state.fitScale), 480);
+
+        quizTimer = setTimeout(() => {
+          q.index += 1;
+          nextQuestion();
+        }, 1450);
+      }
+
+      /* =======================================================================
+       * 12. DÜYMƏ HADİSƏLƏRİ VƏ BAŞLATMA
+       * ======================================================================= */
+      function bindUI() {
+        el.btnLabels.addEventListener('click', () => {
+          if (state.quiz.active) {
+            showToast('Sınaq zamanı adlar gizli qalır.');
+            return;
+          }
+          setLabelsHidden(!state.labelsHidden);
+        });
+
+        el.btnQuiz.addEventListener('click', () => (state.quiz.active ? stopQuiz() : startQuiz()));
+        el.btnQuizSkip.addEventListener('click', triggerQuizSkip);
+        el.btnQuizStop.addEventListener('click', stopQuiz);
+        el.btnQuizDone.addEventListener('click', stopQuiz);
+        el.btnQuizAgain.addEventListener('click', startQuiz);
+
+        el.btnOptions.addEventListener('click', () => setSheetOpen(!state.sheetOpen));
+        el.btnCloseSheet.addEventListener('click', () => setSheetOpen(false));
+        el.backdrop.addEventListener('click', () => setSheetOpen(false));
+        el.btnCloseCard.addEventListener('click', closeGulfCard);
+
+        // Okean filtri
+        el.oceanBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.oceanFilter = btn.getAttribute('data-ocean');
+            el.oceanBtns.forEach((b) => b.classList.toggle('is-on', b === btn));
+            applyFilter();
+            if (state.quiz.active) {
+              if (getFilteredGulfs().length) startQuiz();
+              else stopQuiz();
+            }
+          });
+        });
+
+        // Çətin rejim
+        el.chkUniform.addEventListener('change', () => {
+          state.uniformColor = el.chkUniform.checked;
+          document.body.classList.toggle('uniform-color', state.uniformColor);
+        });
+
+        // Tema seçimi
+        el.themeBtns.forEach((btn) => {
+          btn.addEventListener('click', () => setTheme(btn.getAttribute('data-theme')));
+        });
+
+        // Sürətli bölgəyə keçid
+        el.regionBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-region');
+            const reg = REGIONS[key];
+            if (!reg) return;
+            setActiveRegionChip(key);
+            if (key === 'dunya') resetToWorld(true);
+            else flyToLatLon(reg.lat, reg.lon, reg.zoom, 520);
+            if (window.innerWidth <= 640) setSheetOpen(false);
+          });
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeGulfCard();
+            setSheetOpen(false);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          const zoomRatio = state.scale / state.fitScale;
+          computeFitScale();
+          state.scale = Math.max(state.minScale, Math.min(state.maxScale, state.fitScale * zoomRatio));
+          if (zoomRatio <= 1.02) resetToWorld(false);
+          else renderViewport();
+        });
+      }
+
+      function init() {
+        const outline = buildGlobeOutline();
+        el.globeClipPath.setAttribute('d', outline);
+        el.globeOcean.setAttribute('d', outline);
+
+        renderGraticule();
+        renderLand();
+        buildMarkers();
+
+        computeFitScale();
+        resetToWorld(false);
+        initGestures();
+        bindUI();
+
+        setLabelsHidden(false);
+        applyFilter();
+
+        // İlk açılış ipucunu 3.5 saniyə sonra gizlət
+        hintTimer = setTimeout(dismissHint, 3500);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+
+<div style="height: 55px !important;"></div></body></html>

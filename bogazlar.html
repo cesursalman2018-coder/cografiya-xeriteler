@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dünya Boğazları — Abituriyent Xəritəsi və Yarış</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #aadaff;
+    }
+
+    /* Üst panel */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 6px 8px;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+      max-width: 96vw;
+    }
+    .btn {
+      border: none;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.primary { background: #2563eb; color: #fff; }
+    .btn.active { background: #0f172a; color: #fff; }
+    .btn.quiz-active { background: #dc2626; color: #fff; }
+    .btn.sm { font-size: 12px; padding: 6px 10px; }
+
+    /* Seçimlər paneli */
+    .panel {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      width: 360px;
+      max-width: 94vw;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      display: none;
+      max-height: 76vh;
+      overflow-y: auto;
+    }
+    .panel.open { display: block; }
+    .panel-section { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .panel-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.selected {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Yarış paneli */
+    .quiz-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      padding: 12px 15px;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 360px;
+      max-width: 94vw;
+      text-align: center;
+    }
+    .quiz-bar.open { display: flex; }
+    .quiz-top-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .quiz-top-meta b { color: #f8fafc; }
+    .quiz-question { font-size: 15px; font-weight: 700; line-height: 1.35; }
+    .quiz-question span { color: #38bdf8; }
+    .quiz-desc-prompt {
+      font-size: 13px;
+      line-height: 1.4;
+      background: rgba(255,255,255,0.08);
+      padding: 7px 10px;
+      border-radius: 10px;
+      width: 100%;
+      text-align: left;
+      display: none;
+    }
+    .quiz-desc-prompt b { color: #7dd3fc; }
+    .quiz-hint-text { font-size: 12px; color: #fde047; min-height: 16px; line-height: 1.35; }
+    .quiz-feedback { font-size: 13px; font-weight: 600; min-height: 18px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .quiz-actions { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+    .qbtn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .qbtn:active { transform: scale(0.96); }
+    .qbtn.restart { background: #2563eb; border-color: #2563eb; }
+
+    /* Marker və etiketlər */
+    .strait-marker {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48);
+      transition: transform 0.15s ease;
+    }
+    .strait-marker:hover { transform: scale(1.28); }
+    .strait-label {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      white-space: nowrap;
+    }
+    .leaflet-tooltip-top:before,
+    .leaflet-tooltip-bottom:before,
+    .leaflet-tooltip-left:before,
+    .leaflet-tooltip-right:before { display: none; }
+
+    /* Ətraflı Popup Kartı */
+    .leaflet-popup-content { margin: 10px 12px !important; }
+    .popup-card { min-width: 225px; max-width: 270px; font-family: inherit; }
+    .popup-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .popup-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .b-ocean { background: #dbeafe; color: #1e40af; }
+    .b-cont { background: #fee2e2; color: #991b1b; }
+    .b-ship { background: #fef3c7; color: #92400e; }
+    .b-other { background: #e2e8f0; color: #334155; }
+    .b-extra { background: #f3e8ff; color: #6b21a8; }
+
+    .info-row {
+      font-size: 12.5px;
+      line-height: 1.4;
+      padding: 6px 8px;
+      border-radius: 8px;
+      margin-bottom: 5px;
+      color: #1e293b;
+    }
+    .info-row.connects { background: #eff6ff; border-left: 3px solid #2563eb; }
+    .info-row.separates { background: #f0fdf4; border-left: 3px solid #16a34a; }
+    .info-row.note { background: #fffbeb; border-left: 3px solid #d97706; margin-bottom: 0; }
+    .info-label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 2px;
+    }
+    .connects .info-label { color: #1d4ed8; }
+    .separates .info-label { color: #15803d; }
+    .note .info-label { color: #b45309; }
+
+    .count-badge {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 520px) {
+      .btn { font-size: 12px; padding: 7px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+  <div id="countBadge" class="count-badge">40 boğaz</div>
+
+  <!-- Üst düymələr -->
+  <div class="top-bar">
+    <button id="toggleNamesBtn" class="btn primary">Adları gizlət</button>
+    <button id="quizBtn" class="btn">Yarış (Özünü yoxla)</button>
+    <button id="menuBtn" class="btn">Seçimlər</button>
+  </div>
+
+  <!-- Seçimlər menyusu -->
+  <div id="optionsPanel" class="panel">
+    <div class="panel-section">
+      <div class="panel-title">Xəritə görünüşü</div>
+      <div class="chip-group" id="layerChips">
+        <button class="chip selected" data-layer="physical">Fiziki (Relyef)</button>
+        <button class="chip" data-layer="satellite">Peyk</button>
+        <button class="chip" data-layer="clean">Sadə (Adsız)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Kateqoriyaya görə filtr</div>
+      <div class="chip-group" id="catChips">
+        <button class="chip selected" data-cat="all">Hamısı (40)</button>
+        <button class="chip" data-cat="ocean"><span class="dot" style="background:#2563eb"></span>Okeanları birləşdirən (10)</button>
+        <button class="chip" data-cat="cont"><span class="dot" style="background:#dc2626"></span>Qitələri ayıran (7)</button>
+        <button class="chip" data-cat="ship"><span class="dot" style="background:#d97706"></span>Nəqliyyat əhəmiyyətli (7)</button>
+        <button class="chip" data-cat="other"><span class="dot" style="background:#16a34a"></span>Digərləri</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Mənbə seçimi</div>
+      <div class="chip-group" id="srcChips">
+        <button class="chip selected" data-src="all">Hamısı (40)</button>
+        <button class="chip" data-src="core">Yalnız kitab/cədvəl (36)</button>
+        <button class="chip" data-src="extra">Əlavə abituriyent (4)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Rəngləndirmə</div>
+      <div class="chip-group" id="colorModeChips">
+        <button class="chip selected" data-cmode="cat">Kateqoriyaya görə</button>
+        <button class="chip" data-cmode="same">Hamısı eyni (Çətin)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Yarış rejimi</div>
+      <div class="chip-group" id="quizTypeChips">
+        <button class="chip selected" data-qtype="name">Adına görə tap</button>
+        <button class="chip" data-qtype="desc">Təsvirinə görə tap</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Yarışda sual sayı</div>
+      <div class="chip-group" id="quizCountChips">
+        <button class="chip selected" data-qcount="10">10 sual</button>
+        <button class="chip" data-qcount="20">20 sual</button>
+        <button class="chip" data-qcount="all">Seçilənlərin hamısı</button>
+      </div>
+    </div>
+
+    <div class="panel-section" style="display:flex; gap:6px;">
+      <button id="resetFiltersBtn" class="btn sm" style="flex:1;">Filtrləri sıfırla</button>
+      <button id="resetViewBtn" class="btn sm" style="flex:1;">Dünyaya qayıt</button>
+    </div>
+  </div>
+
+  <!-- Yarış paneli -->
+  <div id="quizBar" class="quiz-bar">
+    <div class="quiz-top-meta">
+      <div>Xal: <b id="qScore">0</b> | Seriya: <b id="qStreak">0</b></div>
+      <div>Vaxt: <b id="qTimer">00:00</b></div>
+    </div>
+    <div class="quiz-question" id="quizQuestion">Xəritədə tap: <span id="quizTarget"></span></div>
+    <div class="quiz-desc-prompt" id="quizDescPrompt"></div>
+    <div class="quiz-hint-text" id="quizHint"></div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div class="quiz-top-meta" style="justify-content:center; gap:14px;">
+      <div>Düz: <b id="qRight" style="color:#4ade80;">0</b></div>
+      <div>Səhv: <b id="qWrong" style="color:#f87171;">0</b></div>
+      <div>Qalan: <b id="qLeft">0</b></div>
+    </div>
+    <div class="quiz-actions">
+      <button class="qbtn" id="hintBtn">İpucu</button>
+      <button class="qbtn" id="skipBtn">Göstər və keç</button>
+      <button class="qbtn restart" id="restartQuizBtn" style="display:none;">Yenidən başla</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // 40 boğazın tam abituriyent məlumat bazası
+    // tags: "ocean" (Okeanları birləşdirən), "cont" (Qitələri ayıran), "ship" (Nəqliyyat əhəmiyyətli), "other" (Digərləri)
+    const STRAITS = [
+      // === HƏM OKEANLARI BİRLƏŞDİRƏN, HƏM QİTƏLƏRİ AYIRAN ===
+      {
+        name: "Berinq boğazı",
+        connects: "Sakit və Şimal Buzlu okeanları (Berinq və Çukot dənizləri)",
+        separates: "Avrasiya (Asiya) və Şimali Amerika (Çukot və Alyaska)",
+        note: "Beynəlxalq tarix dəyişmə xətti buradan keçir. Həm okeanları birləşdirir, həm qitələri ayırır.",
+        tags: ["ocean", "cont"],
+        src: "core",
+        lat: 65.8, lng: -169.0
+      },
+      {
+        name: "Dreyk boğazı",
+        connects: "Sakit və Atlantik okeanları",
+        separates: "Cənubi Amerika (Odlu Torpaq) və Antarktida",
+        note: "Dünyanın ən enli (1004 km) və ən dərin (~5800 m) boğazıdır. Qərb küləkləri cərəyanı buradan keçir.",
+        tags: ["ocean", "cont"],
+        src: "core",
+        lat: -58.5, lng: -65.0
+      },
+
+      // === OKEANLARI BİRLƏŞDİRƏNLƏR ===
+      {
+        name: "Magellan boğazı",
+        connects: "Sakit və Atlantik okeanları",
+        separates: "Cənubi Amerika materiki və Odlu Torpaq adası",
+        note: "1520-ci ildə F. Magellanın ekspedisiyası tərəfindən kəşf olunub.",
+        tags: ["ocean"],
+        src: "core",
+        lat: -53.5, lng: -70.8
+      },
+      {
+        name: "Malakka boğazı",
+        connects: "Hind və Sakit okeanları (Andaman və Cənubi Çin dənizləri)",
+        separates: "Malakka yarımadası və Sumatra adası",
+        note: "Böyük nəqliyyat əhəmiyyəti var — Avropa, Yaxın Şərq və Şərqi Asiyanı birləşdirən əsas dəniz yoludur.",
+        tags: ["ocean", "ship"],
+        src: "core",
+        lat: 2.5, lng: 101.2
+      },
+      {
+        name: "Zond boğazı",
+        connects: "Hind və Sakit okeanları (Yava dənizi və Hind okeanı)",
+        separates: "Sumatra və Yava adaları",
+        note: "Böyük nəqliyyat əhəmiyyəti var. Məşhur Krakatau vulkanı bu boğazda yerləşir.",
+        tags: ["ocean", "ship"],
+        src: "core",
+        lat: -6.0, lng: 105.8
+      },
+      {
+        name: "Torres boğazı",
+        connects: "Hind və Sakit okeanları (Arafur və Mərcan dənizləri)",
+        separates: "Yeni Qvineya adası və Avstraliya (Keyp-York yarımadası)",
+        note: "Dayazdır və çoxsaylı mərcan rifləri ilə zəngindir.",
+        tags: ["ocean"],
+        src: "core",
+        lat: -10.2, lng: 142.3
+      },
+      {
+        name: "Bass boğazı",
+        connects: "Hind və Sakit okeanları (Tasman dənizi və Hind okeanı)",
+        separates: "Avstraliya materiki və Tasmaniya adası",
+        note: "Avstraliyanın cənub-şərqində yerləşir.",
+        tags: ["ocean"],
+        src: "core",
+        lat: -39.5, lng: 146.0
+      },
+      {
+        name: "Hudzon boğazı",
+        connects: "Atlantik və Şimal Buzlu okeanları (Hudzon körfəzi və Labrador dənizi)",
+        separates: "Baffin torpağı adası və Labrador yarımadası",
+        note: "İlin böyük hissəsi buzla örtülü olur.",
+        tags: ["ocean"],
+        src: "core",
+        lat: 62.5, lng: -71.5
+      },
+      {
+        name: "Devis (Baffin) boğazı",
+        connects: "Atlantik və Şimal Buzlu okeanları (Baffin və Labrador dənizləri)",
+        separates: "Qrenlandiya və Baffin torpağı adaları",
+        note: "Soyuq Labrador cərəyanı buradan Atlantik okeanına axır.",
+        tags: ["ocean"],
+        src: "core",
+        lat: 66.5, lng: -58.0
+      },
+      {
+        name: "Danimarka boğazı",
+        connects: "Atlantik və Şimal Buzlu okeanları (Qrenlandiya dənizi və Atlantik okeanı)",
+        separates: "Qrenlandiya və İslandiya adaları",
+        note: "Soyuq Şərqi Qrenlandiya cərəyanı bu boğazdan keçir.",
+        tags: ["ocean"],
+        src: "core",
+        lat: 66.0, lng: -27.5
+      },
+
+      // === QİTƏLƏRİ AYIRANLAR ===
+      {
+        name: "Cəbəlüttariq boğazı",
+        connects: "Atlantik okeanı və Aralıq dənizi",
+        separates: "Avropa (Pireney yarımadası) və Afrika",
+        note: "Böyük nəqliyyat əhəmiyyəti var. İkiqat su mübadiləsi baş verir (üstdən şirin, altdan duzlu axın).",
+        tags: ["cont", "ship"],
+        src: "core",
+        lat: 35.98, lng: -5.5
+      },
+      {
+        name: "Bosfor (İstanbul) boğazı",
+        connects: "Qara və Mərmərə dənizləri",
+        separates: "Avropa və Asiya (Balkan və Anadolu yarımadaları)",
+        note: "Böyük nəqliyyat əhəmiyyəti var. Dünyanın ən dar beynəlxalq gəmiçilik boğazlarındandır (~700 m).",
+        tags: ["cont", "ship"],
+        src: "core",
+        lat: 41.12, lng: 29.07
+      },
+      {
+        name: "Dardanel (Çanaqqala) boğazı",
+        connects: "Mərmərə və Egey (Aralıq) dənizləri",
+        separates: "Avropa və Asiya (Balkan və Anadolu yarımadaları)",
+        note: "Qara dənizi Aralıq dənizinə çıxaran əsas keçid sisteminin hissəsidir.",
+        tags: ["cont"],
+        src: "core",
+        lat: 40.2, lng: 26.4
+      },
+      {
+        name: "Kerç boğazı",
+        connects: "Qara və Azov dənizləri",
+        separates: "Avropa və Asiya (Krım və Taman yarımadaları)",
+        note: "Avropa ilə Asiya arasındakı şərti sərhədlərdən biridir.",
+        tags: ["cont"],
+        src: "core",
+        lat: 45.28, lng: 36.58
+      },
+      {
+        name: "Bab-əl-Məndəb boğazı",
+        connects: "Qırmızı dəniz və Ədən körfəzi (Hind okeanı)",
+        separates: "Asiya (Ərəbistan yarımadası) və Afrika",
+        note: "Böyük nəqliyyat əhəmiyyəti var — Süveyş kanalı marşrutunun cənub qapısıdır.",
+        tags: ["cont", "ship"],
+        src: "core",
+        lat: 12.6, lng: 43.35
+      },
+
+      // === DİGƏRLƏRİ (Mənbələrdəkilər) ===
+      {
+        name: "Skagerrak boğazı",
+        connects: "Şimal dənizi və Katteqat boğazı (Baltik dənizinə keçid)",
+        separates: "Yutlandiya və Skandinaviya yarımadaları",
+        note: "Şimal və Baltik dənizlərini birləşdirən Danimarka boğazlar sisteminin hissəsidir.",
+        tags: ["other"],
+        src: "core",
+        lat: 57.8, lng: 9.5
+      },
+      {
+        name: "Katteqat boğazı",
+        connects: "Skagerrak və Baltik dənizi (Belt/Zund boğazları vasitəsilə)",
+        separates: "Yutlandiya və Skandinaviya (İsveç) yarımadaları",
+        note: "Şimal dənizini Baltik dənizinə birləşdirən sistemin hissəsidir.",
+        tags: ["other"],
+        src: "core",
+        lat: 56.9, lng: 11.2
+      },
+      {
+        name: "Böyük Belt boğazı",
+        connects: "Katteqat (Şimal dənizi) və Baltik dənizi",
+        separates: "Danimarkanın Zelandiya və Fün adaları",
+        note: "Şimal və Baltik dənizlərini birləşdirir; iri gəmilər üçün əsas keçiddir.",
+        tags: ["other"],
+        src: "core",
+        lat: 55.4, lng: 10.9
+      },
+      {
+        name: "Kiçik Belt boğazı",
+        connects: "Katteqat (Şimal dənizi) və Baltik dənizi",
+        separates: "Yutlandiya yarımadası və Fün adası",
+        note: "Şimal və Baltik dənizlərini birləşdirən ən dar boğazdır.",
+        tags: ["other"],
+        src: "core",
+        lat: 55.3, lng: 9.75
+      },
+      {
+        name: "Zund (Eresunn) boğazı",
+        connects: "Katteqat (Şimal dənizi) və Baltik dənizi",
+        separates: "Zelandiya adası (Danimarka) və Skandinaviya (İsveç)",
+        note: "Üzərindən Kopenhagen–Malmö körpü-tuneli keçir.",
+        tags: ["other"],
+        src: "core",
+        lat: 55.8, lng: 12.68
+      },
+      {
+        name: "La-Manş boğazı",
+        connects: "Atlantik okeanı və Şimal dənizi (Pa-de-Kale vasitəsilə)",
+        separates: "Böyük Britaniya adası və Avrasiya (Fransa)",
+        note: "Böyük nəqliyyat əhəmiyyəti var. Altından Böyük Britaniya–Fransa Avrotuneli keçir.",
+        tags: ["other", "ship"],
+        src: "core",
+        lat: 50.1, lng: -1.5
+      },
+      {
+        name: "Pa-de-Kale (Dover) boğazı",
+        connects: "La-Manş boğazı (Atlantik) və Şimal dənizi",
+        separates: "Böyük Britaniya adası və Avrasiya (Fransa)",
+        note: "La-Manşın ən dar hissəsidir (~32 km).",
+        tags: ["other"],
+        src: "core",
+        lat: 51.02, lng: 1.48
+      },
+      {
+        name: "Hörmüz boğazı",
+        connects: "İran və Oman körfəzləri (Hind okeanı)",
+        separates: "Avrasiya (İran) və Ərəbistan yarımadası (Oman/BƏƏ)",
+        note: "Böyük nəqliyyat əhəmiyyəti var — dünya neft ticarətinin əsas strateji keçididir.",
+        tags: ["other", "ship"],
+        src: "core",
+        lat: 26.58, lng: 56.25
+      },
+      {
+        name: "Tatar boğazı",
+        connects: "Oxot və Yapon dənizləri",
+        separates: "Saxalin adası və Avrasiya (Asiya qitəsi)",
+        note: "Uzaq Şərqdə yerləşir, qışda donur.",
+        tags: ["other"],
+        src: "core",
+        lat: 51.5, lng: 141.4
+      },
+      {
+        name: "Kara qapıları boğazı",
+        connects: "Barens və Kara dənizləri (Şimal Buzlu okean)",
+        separates: "Yeni Torpaq (Novaya Zemlya) və Vayqaç adası / Avrasiya",
+        note: "Şimal dəniz yolunun mühüm keçidlərindən biridir.",
+        tags: ["other"],
+        src: "core",
+        lat: 70.45, lng: 58.0
+      },
+      {
+        name: "Matoçkin şar boğazı",
+        connects: "Barens və Kara dənizləri",
+        separates: "Yeni Torpağın (Novaya Zemlya) Şimal və Cənub adaları",
+        note: "Dar və ilin böyük hissəsi buzla örtülü arktik boğazdır.",
+        tags: ["other"],
+        src: "core",
+        lat: 73.3, lng: 55.5
+      },
+      {
+        name: "Mozambik boğazı",
+        connects: "Hind okeanının şimal və cənub suları",
+        separates: "Madaqaskar adası və Afrika materiki",
+        note: "Dünyanın ən uzun boğazıdır (1760 km). İsti Mozambik cərəyanı buradan keçir.",
+        tags: ["other"],
+        src: "core",
+        lat: -18.0, lng: 41.0
+      },
+      {
+        name: "Polk boğazı",
+        connects: "Benqal körfəzi və Mannar körfəzi (Hind okeanı)",
+        separates: "Hindistan yarımadası və Şri-Lanka adası",
+        note: "Dayazdır; burada məşhur Adəm körpüsü adalar silsiləsi yerləşir.",
+        tags: ["other"],
+        src: "core",
+        lat: 9.6, lng: 79.6
+      },
+      {
+        name: "Kunaşir boğazı",
+        connects: "Oxot dənizi və Sakit okean",
+        separates: "Hokkaydo (Yaponiya) və Kunaşir (Kuril adaları)",
+        note: "Yaponiya ilə Rusiya arasında yerləşir.",
+        tags: ["other"],
+        src: "core",
+        lat: 44.1, lng: 145.4
+      },
+      {
+        name: "Laperuz boğazı",
+        connects: "Yapon və Oxot dənizləri",
+        separates: "Hokkaydo (Yaponiya) və Saxalin adası",
+        note: "Fransız səyyahı J. Laperuzun şərəfinə adlandırılıb.",
+        tags: ["other"],
+        src: "core",
+        lat: 45.75, lng: 142.2
+      },
+      {
+        name: "Kohor (Cohor) boğazı",
+        connects: "Malakka boğazı və Cənubi Çin dənizi",
+        separates: "Sinqapur adası və Malayziya (Malakka yarımadası)",
+        note: "Çox dar boğazdır, üzərində körpü və bənd-yol tikilib.",
+        tags: ["other"],
+        src: "core",
+        lat: 1.44, lng: 103.85
+      },
+      {
+        name: "Yukatan boğazı",
+        connects: "Meksika körfəzi və Karib dənizi",
+        separates: "Yukatan yarımadası (Meksika) və Kuba adası",
+        note: "İsti Qolfstrim cərəyanının başlanğıc suları buradan Meksika körfəzinə daxil olur.",
+        tags: ["other"],
+        src: "core",
+        lat: 21.6, lng: -85.8
+      },
+      {
+        name: "Florida boğazı",
+        connects: "Meksika körfəzi və Atlantik okeanı",
+        separates: "Florida yarımadası (ABŞ) və Kuba adası",
+        note: "İsti Qolfstrim cərəyanı Meksika körfəzindən məhz bu boğazla Atlantik okeanına çıxır.",
+        tags: ["other"],
+        src: "core",
+        lat: 24.0, lng: -81.0
+      },
+      {
+        name: "Tayvan boğazı",
+        connects: "Şərqi Çin və Cənubi Çin dənizləri",
+        separates: "Tayvan adası və Asiya qitəsi (Çin)",
+        note: "Asiyanın ən sıx gəmiçilik marşrutlarından biridir.",
+        tags: ["other"],
+        src: "core",
+        lat: 24.2, lng: 119.5
+      },
+      {
+        name: "Messina boğazı",
+        connects: "Tirren və İon dənizləri (Aralıq dənizi)",
+        separates: "Siciliya adası və Apennin yarımadası (İtaliya)",
+        note: "Çox dar (~3 km) və güclü burulğanlı axınları olan boğazdır.",
+        tags: ["other"],
+        src: "core",
+        lat: 38.2, lng: 15.63
+      },
+      {
+        name: "Kuk boğazı",
+        connects: "Tasman dənizi və Sakit okean",
+        separates: "Yeni Zelandiyanın Şimal və Cənub adaları",
+        note: "İngilis səyyahı Ceyms Kukun şərəfinə adlandırılıb.",
+        tags: ["other"],
+        src: "core",
+        lat: -41.2, lng: 174.5
+      },
+
+      // === ABİTURİYENT ÜÇÜN ƏLAVƏ (4) ===
+      {
+        name: "Koreya (Susima) boğazı",
+        connects: "Yapon və Şərqi Çin dənizləri",
+        separates: "Koreya yarımadası və Yaponiya (Küsü/Honsü)",
+        note: "Əlavə abituriyent: İsti Kurosio cərəyanının bir qolu buradan Yapon dənizinə daxil olur.",
+        tags: ["other"],
+        src: "extra",
+        lat: 34.6, lng: 129.4
+      },
+      {
+        name: "Otranto boğazı",
+        connects: "Adriatik və İon dənizləri (Aralıq dənizi)",
+        separates: "Apennin (İtaliya) və Balkan (Albaniya) yarımadaları",
+        note: "Əlavə abituriyent: Adriatik dənizini Aralıq dənizinə birləşdirən əsas boğazdır.",
+        tags: ["other"],
+        src: "extra",
+        lat: 40.2, lng: 18.9
+      },
+      {
+        name: "Vilkitski boğazı",
+        connects: "Kara və Laptevlər dənizləri (Şimal Buzlu okean)",
+        separates: "Taymır yarımadası (Çelyuskin burnu) və Şimal Torpağı arxipelaqı",
+        note: "Əlavə abituriyent: Avrasiyanın ən şimal nöqtəsindən keçən strateji Şimal dəniz yolu boğazıdır.",
+        tags: ["other"],
+        src: "extra",
+        lat: 77.9, lng: 103.5
+      },
+      {
+        name: "Bonifaço boğazı",
+        connects: "Tirren dənizi və Aralıq dənizinin qərb hissəsi",
+        separates: "Korsika (Fransa) və Sardiniya (İtaliya) adaları",
+        note: "Əlavə abituriyent: Aralıq dənizinin mərkəzindəki mühüm boğazdır.",
+        tags: ["other"],
+        src: "extra",
+        lat: 41.3, lng: 9.2
+      }
+    ];
+
+    // Xəritə (+ / - düymələri olmadan, tam sensor idarəetmə)
+    const map = L.map("map", {
+      center: [24, 18],
+      zoom: 2.3,
+      minZoom: 2,
+      maxZoom: 12,
+      zoomControl: false,
+      worldCopyJump: true,
+      touchZoom: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      dragging: true
+    });
+
+    const layers = {
+      physical: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 8, maxZoom: 12, attribution: "Esri"
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "Esri"
+      }),
+      clean: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png", {
+        maxNativeZoom: 12, maxZoom: 12, attribution: "CARTO"
+      })
+    };
+
+    let activeLayer = layers.physical.addTo(map);
+
+    // Vəziyyət
+    let namesVisible = true;
+    let selectedCat = "all";
+    let selectedSrc = "all";
+    let colorMode = "cat";
+    let quizType = "name"; // "name" və ya "desc"
+    let quizCountSetting = "10";
+
+    let quizMode = false;
+    let quizQueue = [];
+    let currentTarget = null;
+    let qRight = 0, qWrong = 0, qScore = 0, qStreak = 0;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let markerEntries = [];
+
+    function getFilteredStraits() {
+      return STRAITS.filter(s => {
+        if (selectedSrc !== "all" && s.src !== selectedSrc) return false;
+        if (selectedCat !== "all" && !s.tags.includes(selectedCat)) return false;
+        return true;
+      });
+    }
+
+    function getMarkerColor(s) {
+      if (colorMode === "same") return "#e11d48";
+      if (s.tags.includes("cont") && s.tags.includes("ocean")) return "#9333ea"; // Hər ikisi
+      if (s.tags.includes("cont")) return "#dc2626";
+      if (s.tags.includes("ocean")) return "#2563eb";
+      if (s.tags.includes("ship")) return "#d97706";
+      return "#16a34a";
+    }
+
+    function createIcon(color) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="strait-marker" style="background:${color};"></div>`,
+        iconSize: [15, 15],
+        iconAnchor: [7.5, 7.5]
+      });
+    }
+
+    function buildPopupHtml(s) {
+      const badges = [];
+      if (s.tags.includes("ocean")) badges.push(`<span class="badge b-ocean">Okeanları birləşdirir</span>`);
+      if (s.tags.includes("cont")) badges.push(`<span class="badge b-cont">Qitələri ayırır</span>`);
+      if (s.tags.includes("ship")) badges.push(`<span class="badge b-ship">Nəqliyyat əhəmiyyətli</span>`);
+      if (s.src === "extra") badges.push(`<span class="badge b-extra">Əlavə</span>`);
+      if (badges.length === 0) badges.push(`<span class="badge b-other">Boğaz</span>`);
+
+      return `
+        <div class="popup-card">
+          <div class="popup-title">${s.name}</div>
+          <div class="popup-badges">${badges.join("")}</div>
+          <div class="info-row connects">
+            <span class="info-label">Birləşdirir</span>
+            ${s.connects}
+          </div>
+          <div class="info-row separates">
+            <span class="info-label">Ayırır</span>
+            ${s.separates}
+          </div>
+          ${s.note ? `
+            <div class="info-row note">
+              <span class="info-label">Abituriyent qeydi</span>
+              ${s.note}
+            </div>` : ""}
+        </div>
+      `;
+    }
+
+    function renderMarkers() {
+      markerEntries.forEach(item => map.removeLayer(item.marker));
+      markerEntries = [];
+
+      const list = getFilteredStraits();
+      document.getElementById("countBadge").textContent = `${list.length} boğaz`;
+
+      list.forEach(s => {
+        const marker = L.marker([s.lat, s.lng], {
+          icon: createIcon(getMarkerColor(s))
+        }).addTo(map);
+
+        marker.bindTooltip(s.name.replace(" boğazı", ""), {
+          permanent: namesVisible && !quizMode,
+          direction: "top",
+          offset: [0, -10],
+          className: "strait-label"
+        });
+
+        marker.bindPopup(buildPopupHtml(s), { maxWidth: 280 });
+
+        marker.on("click", () => {
+          if (quizMode && currentTarget) {
+            marker.closePopup();
+            handleQuizClick(s);
+          } else {
+            marker.openPopup();
+          }
+        });
+
+        markerEntries.push({ s, marker });
+      });
+    }
+
+    // Adları gizlət / göstər
+    const toggleNamesBtn = document.getElementById("toggleNamesBtn");
+    toggleNamesBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      namesVisible = !namesVisible;
+      toggleNamesBtn.textContent = namesVisible ? "Adları gizlət" : "Adları göstər";
+      toggleNamesBtn.classList.toggle("primary", namesVisible);
+      toggleNamesBtn.classList.toggle("active", !namesVisible);
+      renderMarkers();
+    });
+
+    // Seçimlər paneli
+    const menuBtn = document.getElementById("menuBtn");
+    const optionsPanel = document.getElementById("optionsPanel");
+    menuBtn.addEventListener("click", () => {
+      optionsPanel.classList.toggle("open");
+      menuBtn.classList.toggle("active", optionsPanel.classList.contains("open"));
+    });
+
+    map.on("click", () => {
+      if (optionsPanel.classList.contains("open")) {
+        optionsPanel.classList.remove("open");
+        menuBtn.classList.remove("active");
+      }
+    });
+
+    function setupChips(containerId, callback) {
+      const container = document.getElementById(containerId);
+      container.querySelectorAll(".chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll(".chip").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          callback(btn);
+        });
+      });
+    }
+
+    setupChips("layerChips", btn => {
+      map.removeLayer(activeLayer);
+      activeLayer = layers[btn.dataset.layer].addTo(map);
+    });
+
+    setupChips("catChips", btn => {
+      selectedCat = btn.dataset.cat;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("srcChips", btn => {
+      selectedSrc = btn.dataset.src;
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    setupChips("colorModeChips", btn => {
+      colorMode = btn.dataset.cmode;
+      renderMarkers();
+    });
+
+    setupChips("quizTypeChips", btn => {
+      quizType = btn.dataset.qtype;
+      if (quizMode) startQuiz();
+    });
+
+    setupChips("quizCountChips", btn => {
+      quizCountSetting = btn.dataset.qcount;
+      if (quizMode) startQuiz();
+    });
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      selectedCat = "all";
+      selectedSrc = "all";
+      ["catChips", "srcChips"].forEach(id => {
+        const chips = document.getElementById(id).querySelectorAll(".chip");
+        chips.forEach((c, idx) => c.classList.toggle("selected", idx === 0));
+      });
+      if (quizMode) startQuiz(); else renderMarkers();
+    });
+
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      map.setView([24, 18], 2.3, { animate: true });
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+    });
+
+    // === YARIŞ (ÖZÜNÜ YOXLA) ===
+    const quizBtn = document.getElementById("quizBtn");
+    const quizBar = document.getElementById("quizBar");
+    const quizQuestionEl = document.getElementById("quizQuestion");
+    const quizTargetEl = document.getElementById("quizTarget");
+    const quizDescPromptEl = document.getElementById("quizDescPrompt");
+    const quizHintEl = document.getElementById("quizHint");
+    const quizFeedbackEl = document.getElementById("quizFeedback");
+    const qRightEl = document.getElementById("qRight");
+    const qWrongEl = document.getElementById("qWrong");
+    const qLeftEl = document.getElementById("qLeft");
+    const qScoreEl = document.getElementById("qScore");
+    const qStreakEl = document.getElementById("qStreak");
+    const qTimerEl = document.getElementById("qTimer");
+    const hintBtn = document.getElementById("hintBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const restartQuizBtn = document.getElementById("restartQuizBtn");
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      elapsedSeconds = 0;
+      qTimerEl.textContent = "00:00";
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        qTimerEl.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startQuiz() {
+      const pool = getFilteredStraits();
+      if (pool.length === 0) {
+        alert("Seçilmiş filtrlərə uyğun boğaz yoxdur. Filtrləri sıfırlayın.");
+        return;
+      }
+      quizMode = true;
+      qRight = 0; qWrong = 0; qScore = 0; qStreak = 0;
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const limit = quizCountSetting === "all" ? shuffled.length : Math.min(Number(quizCountSetting), shuffled.length);
+      quizQueue = shuffled.slice(0, limit);
+
+      quizBtn.textContent = "Yarışı bitir";
+      quizBtn.classList.add("quiz-active");
+      quizBar.classList.add("open");
+      optionsPanel.classList.remove("open");
+      menuBtn.classList.remove("active");
+
+      hintBtn.style.display = "inline-block";
+      skipBtn.style.display = "inline-block";
+      restartQuizBtn.style.display = "none";
+
+      startTimer();
+      renderMarkers();
+      nextQuestion();
+    }
+
+    function stopQuiz() {
+      quizMode = false;
+      currentTarget = null;
+      stopTimer();
+      quizBtn.textContent = "Yarış (Özünü yoxla)";
+      quizBtn.classList.remove("quiz-active");
+      quizBar.classList.remove("open");
+      renderMarkers();
+    }
+
+    function updateQuizStats() {
+      qRightEl.textContent = qRight;
+      qWrongEl.textContent = qWrong;
+      qScoreEl.textContent = qScore;
+      qStreakEl.textContent = qStreak;
+    }
+
+    function nextQuestion() {
+      updateQuizStats();
+      quizHintEl.textContent = "";
+      quizFeedbackEl.textContent = "";
+
+      if (quizQueue.length === 0) {
+        currentTarget = null;
+        stopTimer();
+        qLeftEl.textContent = "0";
+        const total = qRight + qWrong;
+        const acc = total ? Math.round((qRight / total) * 100) : 0;
+        quizQuestionEl.style.display = "block";
+        quizDescPromptEl.style.display = "none";
+        quizTargetEl.textContent = "Yarış bitdi!";
+        quizFeedbackEl.innerHTML = `<span class="ok">Xal: ${qScore} • Dəqiqlik: ${acc}% • Vaxt: ${formatTime(elapsedSeconds)}</span>`;
+        hintBtn.style.display = "none";
+        skipBtn.style.display = "none";
+        restartQuizBtn.style.display = "inline-block";
+        return;
+      }
+
+      currentTarget = quizQueue.shift();
+      qLeftEl.textContent = quizQueue.length + 1;
+
+      if (quizType === "desc") {
+        quizQuestionEl.style.display = "none";
+        quizDescPromptEl.style.display = "block";
+        quizDescPromptEl.innerHTML = `
+          <div><b>Birləşdirir:</b> ${currentTarget.connects}</div>
+          <div style="margin-top:3px;"><b>Ayırır:</b> ${currentTarget.separates}</div>
+        `;
+      } else {
+        quizDescPromptEl.style.display = "none";
+        quizQuestionEl.style.display = "block";
+        quizTargetEl.textContent = currentTarget.name;
+      }
+    }
+
+    function handleQuizClick(clickedStrait) {
+      if (!currentTarget) return;
+      if (clickedStrait.name === currentTarget.name) {
+        qRight++;
+        qStreak++;
+        const bonus = qStreak >= 3 ? 5 : 0;
+        qScore += 10 + bonus;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="ok">Düzdür! ${clickedStrait.name} (+${10 + bonus} xal)</span>`;
+        setTimeout(nextQuestion, 800);
+      } else {
+        qWrong++;
+        qStreak = 0;
+        updateQuizStats();
+        quizFeedbackEl.innerHTML = `<span class="err">Səhvdir — bu ${clickedStrait.name}dır</span>`;
+      }
+    }
+
+    hintBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      if (quizType === "desc") {
+        const firstLetter = currentTarget.name[0];
+        quizHintEl.textContent = `İpucu: Adı "${firstLetter}" hərfi ilə başlayır. ${currentTarget.note || ""}`;
+      } else {
+        quizHintEl.textContent = `Birləşdirir: ${currentTarget.connects} | Ayırır: ${currentTarget.separates}`;
+      }
+    });
+
+    skipBtn.addEventListener("click", () => {
+      if (!currentTarget) return;
+      qWrong++;
+      qStreak = 0;
+      updateQuizStats();
+      const target = currentTarget;
+      const entry = markerEntries.find(e => e.s.name === target.name);
+      quizFeedbackEl.innerHTML = `<span class="err">Yeri göstərilir: ${target.name}</span>`;
+      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 4.5), { duration: 0.7 });
+      if (entry) {
+        setTimeout(() => entry.marker.openPopup(), 450);
+      }
+      currentTarget = null;
+      setTimeout(() => {
+        if (entry) entry.marker.closePopup();
+        if (quizMode) nextQuestion();
+      }, 2500);
+    });
+
+    restartQuizBtn.addEventListener("click", startQuiz);
+
+    quizBtn.addEventListener("click", () => {
+      if (quizMode) stopQuiz();
+      else startQuiz();
+    });
+
+    // İlk yükləmə
+    renderMarkers();
+  </script>
+</body>
+</html>
