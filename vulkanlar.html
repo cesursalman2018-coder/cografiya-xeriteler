@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="utf-8">
+    <title>Bütün Vulkanlar (Fəal və Sönmüş) - 6-cı Sinif</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #a4cce4; }
+        #map { height: 100vh; width: 100%; }
+        
+        /* Ulduzların dizaynı */
+        .ulduz-ikon {
+            font-size: 24px;
+            line-height: 24px;
+            text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+            text-align: center;
+        }
+        .aktiv-ulduz { color: #e74c3c; } /* Fəal vulkanlar üçün qırmızı ulduz */
+        .sonmus-ulduz { color: #2c3e50; } /* Sönmüş vulkanlar üçün qara ulduz */
+        
+        /* Həmişə görünən adların dizaynı (Şagirdlər üçün oxunaqlı və yığcam) */
+        .xerite-yazisi {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            font-weight: bold;
+            font-size: 13px;
+            text-shadow: -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 2px 2px 0 #fff; 
+        }
+        
+        .info-basliq { font-size: 15px; font-weight: bold; margin-bottom: 5px; }
+        .info-tip { font-size: 13px; margin-bottom: 5px; font-style: italic; }
+        .info-olke { font-size: 13px; color: #2980b9; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<script>
+    var map = L.map('map').setView([30.0, 40.0], 3);
+
+    // Təmiz Fiziki Xəritə (Esri)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 9,
+        attribution: 'Xəritə relyefi: Esri'
+    }).addTo(map);
+
+    var qirmiziUlduz = L.divIcon({
+        className: 'custom-div-icon', html: "<div class='ulduz-ikon aktiv-ulduz'>★</div>", iconSize: [24, 24], iconAnchor: [12, 12]
+    });
+
+    var qaraUlduz = L.divIcon({
+        className: 'custom-div-icon', html: "<div class='ulduz-ikon sonmus-ulduz'>★</div>", iconSize: [24, 24], iconAnchor: [12, 12]
+    });
+
+    // Göndərdiyiniz cədvəldəki BÜTÜN vulkanların siyahısı
+    var vulkanlar = [
+        // --- BİRİNCİ ŞƏKİL: FƏAL VULKANLAR (QIRMIZI ULDUZ) ---
+        { ad: "Vezuvi", k: [40.82, 14.42], tip: "Fəal vulkan", olke: "İtaliya", fealiyyet: 1 },
+        { ad: "Stramboli", k: [38.79, 15.21], tip: "Fəal vulkan", olke: "İtaliya", fealiyyet: 1 },
+        { ad: "Etna", k: [37.75, 14.99], tip: "Fəal vulkan", olke: "İtaliya", fealiyyet: 1 },
+        { ad: "Hekla", k: [63.99, -19.66], tip: "Fəal vulkan", olke: "İslandiya", fealiyyet: 1 },
+        { ad: "Eyyafyatlayokudl", k: [63.63, -19.63], tip: "Fəal vulkan", olke: "İslandiya", fealiyyet: 1 },
+        { ad: "Bardarbunqa", k: [64.64, -17.52], tip: "Fəal vulkan", olke: "İslandiya", fealiyyet: 1 },
+        { ad: "Fudziyama", k: [35.36, 138.72], tip: "Fəal vulkan", olke: "Yaponiya", fealiyyet: 1 },
+        { ad: "Aso", k: [32.88, 131.10], tip: "Fəal vulkan", olke: "Yaponiya", fealiyyet: 1 },
+        { ad: "Apo", k: [6.98, 125.27], tip: "Fəal vulkan", olke: "Filippin", fealiyyet: 1 },
+        { ad: "Pinatubo", k: [15.14, 120.35], tip: "Fəal vulkan", olke: "Filippin", fealiyyet: 1 },
+        { ad: "Kerinci", k: [-1.69, 101.26], tip: "Fəal vulkan", olke: "İndoneziya", fealiyyet: 1 },
+        { ad: "Krakatau", k: [-6.10, 105.42], tip: "Fəal vulkan", olke: "İndoneziya", fealiyyet: 1 },
+        { ad: "Semeru", k: [-8.10, 112.92], tip: "Fəal vulkan", olke: "İndoneziya", fealiyyet: 1 },
+        { ad: "Slamet", k: [-7.24, 109.20], tip: "Fəal vulkan", olke: "İndoneziya", fealiyyet: 1 },
+        { ad: "Aqunq", k: [-8.34, 115.50], tip: "Fəal vulkan", olke: "İndoneziya", fealiyyet: 1 },
+        { ad: "Lamington", k: [-8.95, 148.15], tip: "Fəal vulkan", olke: "Papua-Yeni Qvineya", fealiyyet: 1 },
+        { ad: "Ruapexu", k: [-39.28, 175.56], tip: "Fəal vulkan", olke: "Yeni Zelandiya", fealiyyet: 1 },
+        { ad: "Klyuçi Sopkası", k: [56.05, 160.63], tip: "Fəal vulkan", olke: "Rusiya", fealiyyet: 1 },
+        { ad: "Kanaqa", k: [51.92, -177.16], tip: "Fəal vulkan", olke: "ABŞ (Aleut)", fealiyyet: 1 },
+        { ad: "Şişaldina", k: [54.75, -163.96], tip: "Fəal vulkan", olke: "ABŞ (Alyaska)", fealiyyet: 1 },
+        { ad: "Katmay", k: [58.27, -154.95], tip: "Fəal vulkan", olke: "ABŞ", fealiyyet: 1 },
+        { ad: "Şasta", k: [41.40, -122.19], tip: "Fəal vulkan", olke: "ABŞ", fealiyyet: 1 },
+        { ad: "Reynir", k: [46.85, -121.76], tip: "Fəal vulkan", olke: "ABŞ", fealiyyet: 1 },
+        { ad: "Kolima", k: [19.51, -103.61], tip: "Fəal vulkan", olke: "Meksika", fealiyyet: 1 },
+        { ad: "Orisaba", k: [19.03, -97.26], tip: "Fəal vulkan", olke: "Meksika", fealiyyet: 1 },
+        { ad: "Popokatepetl", k: [19.02, -98.62], tip: "Fəal vulkan", olke: "Meksika", fealiyyet: 1 },
+        { ad: "Lyulyaylyako", k: [-24.72, -68.52], tip: "Fəal vulkan", olke: "Çili və Argentina", fealiyyet: 1 },
+        { ad: "Taxumulko", k: [15.03, -91.90], tip: "Fəal vulkan", olke: "Qvatemala", fealiyyet: 1 },
+        { ad: "Momotombo", k: [12.42, -86.54], tip: "Fəal vulkan", olke: "Nikaraqua", fealiyyet: 1 },
+        { ad: "İsalko", k: [13.81, -89.63], tip: "Fəal vulkan", olke: "Salvador", fealiyyet: 1 },
+        { ad: "Montan-Pele", k: [14.81, -61.16], tip: "Fəal vulkan", olke: "Martinika adası", fealiyyet: 1 },
+        { ad: "Kotopaxi", k: [-0.67, -78.43], tip: "Fəal vulkan", olke: "Ekvador", fealiyyet: 1 },
+        { ad: "Ruis", k: [4.89, -75.32], tip: "Fəal vulkan", olke: "Kolumbiya", fealiyyet: 1 },
+        { ad: "Tayde", k: [28.27, -16.64], tip: "Fəal vulkan", olke: "İspaniya", fealiyyet: 1 },
+        { ad: "Kamerun", k: [4.20, 9.17], tip: "Fəal vulkan", olke: "Kamerun", fealiyyet: 1 },
+        { ad: "Karisimbi", k: [-1.50, 29.44], tip: "Fəal vulkan", olke: "KDR və Ruanda", fealiyyet: 1 },
+        { ad: "Erebus", k: [-77.53, 167.16], tip: "Fəal vulkan", olke: "Antarktida", fealiyyet: 1 },
+        { ad: "Terror", k: [-77.51, 168.53], tip: "Fəal vulkan", olke: "Antarktida", fealiyyet: 1 },
+        { ad: "Klimancaro", k: [-3.06, 37.35], tip: "Fəal vulkan", olke: "Tanzaniya", fealiyyet: 1 },
+        { ad: "Mauna-Kea", k: [19.82, -155.46], tip: "Fəal vulkan", olke: "ABŞ (Havay)", fealiyyet: 1 },
+        { ad: "Mauna-Loa", k: [19.47, -155.60], tip: "Fəal vulkan", olke: "ABŞ (Havay)", fealiyyet: 1 },
+        { ad: "Kilauea", k: [19.41, -155.28], tip: "Fəal vulkan", olke: "ABŞ (Havay)", fealiyyet: 1 },
+
+        // --- İKİNCİ ŞƏKİL: SÖNMÜŞ VULKANLAR (QARA ULDUZ) ---
+        { ad: "Denali", k: [63.06, -151.00], tip: "Sönmüş vulkan", olke: "ABŞ (Alyaska)", fealiyyet: 0 },
+        { ad: "Çimboraso", k: [-1.46, -78.81], tip: "Sönmüş vulkan", olke: "Ekvador", fealiyyet: 0 },
+        { ad: "Oxos-del-Solado", k: [-27.10, -68.54], tip: "Sönmüş vulkan", olke: "Çili və Argentina", fealiyyet: 0 },
+        { ad: "Keniya", k: [-0.15, 37.30], tip: "Sönmüş vulkan", olke: "Keniya", fealiyyet: 0 },
+        { ad: "Elbrus", k: [43.34, 42.44], tip: "Sönmüş vulkan", olke: "Rusiya", fealiyyet: 0 },
+        { ad: "Kazbek", k: [42.69, 44.51], tip: "Sönmüş vulkan", olke: "Rusiya", fealiyyet: 0 },
+        { ad: "Dəmavənd", k: [35.95, 52.10], tip: "Sönmüş vulkan", olke: "İran", fealiyyet: 0 },
+        { ad: "Səhənd", k: [37.73, 46.43], tip: "Sönmüş vulkan", olke: "İran", fealiyyet: 0 },
+        { ad: "Savalan", k: [38.26, 47.83], tip: "Sönmüş vulkan", olke: "İran", fealiyyet: 0 },
+        
+        // Qarabağ vulkanik yaylasındakı sönmüş vulkanlar (Koordinatlar yanaşı düzülüb)
+        { ad: "Böyük İşıqlı", k: [39.58, 46.17], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Qızılboğaz", k: [39.63, 46.12], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Axar-Baxar", k: [39.68, 46.20], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Dəlidağ", k: [39.81, 46.03], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Gəlinqaya", k: [39.75, 46.10], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Qızılqaya", k: [39.85, 46.15], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Fərməştəpə", k: [39.71, 46.05], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Canqurtaran", k: [39.65, 46.01], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Ayıçınqıllı", k: [39.60, 45.95], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 },
+        { ad: "Pəriçınqıllı", k: [39.55, 46.21], tip: "Sönmüş vulkan", olke: "Azərbaycan", fealiyyet: 0 }
+    ];
+
+    vulkanlar.forEach(function(v) {
+        var secilmisUlduz = (v.fealiyyet === 1) ? qirmiziUlduz : qaraUlduz;
+        var adRengi = (v.fealiyyet === 1) ? "#c0392b" : "#2c3e50";
+
+        var marker = L.marker(v.k, { icon: secilmisUlduz }).addTo(map);
+        
+        // Şagirdlər vulkan adlarını hər zaman görə bilsin
+        marker.bindTooltip("<span style='color:" + adRengi + "'>" + v.ad + "</span>", {
+            permanent: true,
+            direction: 'right',
+            className: 'xerite-yazisi',
+            offset: [8, 0]
+        });
+
+        // Üzərinə toxunanda açılan pəncərə
+        var p = "<div class='info-basliq' style='color:" + adRengi + "'>" + v.ad + "</div>" +
+                "<div class='info-tip'>" + v.tip + "</div>" +
+                "<div class='info-olke'>Yerləşdiyi ərazi: " + v.olke + "</div>";
+        marker.bindPopup(p);
+    });
+</script>
+
+</body>
+</html>
